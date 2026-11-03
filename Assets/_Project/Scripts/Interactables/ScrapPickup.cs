@@ -69,6 +69,9 @@ public class ScrapPickup : Terminal
     protected override void Use(Transform player)
     {
         if (!string.IsNullOrEmpty(technicianLine)) TechnicianVoice.Say(technicianLine);
+
+        SoundManager.Current.Play("Item Pickup");
+
         LightFlash.Spawn(transform.position, GlowColor, 1.2f, 0.8f, 0.2f);
         Inventory.Add(id, material, amount);
         InventoryHud.Collected(material, amount, transform.position);

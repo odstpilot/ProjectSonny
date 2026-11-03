@@ -143,6 +143,9 @@ public class Locker : MonoBehaviour
         inUse = this;
         state = State.GettingIn;
         HidePlayer();
+
+        SoundManager.Current.PlayAt("Locker Enter/Exit", transform.position);
+
         StartCoroutine(Rattle());
 
         LockerView view = LockerView.Get(font);
@@ -161,6 +164,9 @@ public class Locker : MonoBehaviour
         ShowPlayer();
         view.Close();
         yield return view.FadeTo(0f, fadeTime);
+
+        SoundManager.Current.PlayAt("Locker Enter/Exit", transform.position);
+
         StartCoroutine(Rattle());
 
         inUse = null;

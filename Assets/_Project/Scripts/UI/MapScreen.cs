@@ -64,6 +64,7 @@ public class MapScreen : MonoBehaviour
     private RectTransform device;
     private Vector2 devicePlace;
     private Image deviceLight;
+    private TextMeshProUGUI badge;
     private float noPowerSaidAt = -10f;
     private RectTransform viewport;
     private RectTransform content;
@@ -134,8 +135,8 @@ public class MapScreen : MonoBehaviour
 
     public void Open()
     {
-        if (open) return;
-        if (!SuitDisplay.Powered && SuitFeatures.Has(SuitFeatures.Feature.Map))
+        if (open || !CanOpen()) return;
+        if (!SuitDisplay.Powered)
         {
             if (Time.unscaledTime - noPowerSaidAt > NoPowerLineGap)
             {
@@ -144,8 +145,8 @@ public class MapScreen : MonoBehaviour
             }
             return;
         }
-        if (!CanOpen()) return;
         Build();
+        badge.text = PipGone ? "SUIT NAV  //  PIP OFFLINE" : "SUIT NAV  //  PIP";
         Canvas.ForceUpdateCanvases();
         open = true;
         openedFrame = Time.frameCount;
@@ -176,6 +177,8 @@ public class MapScreen : MonoBehaviour
         StartCoroutine(Fade(false));
         Closed?.Invoke();
     }
+
+    static bool PipGone => SuitHelper.Wear == SuitHelper.Condition.Gone;
 
     void Release()
     {
@@ -229,7 +232,7 @@ public class MapScreen : MonoBehaviour
 
         float dt = Time.unscaledDeltaTime;
         float perCell = zoom * CellSize;
-        deviceLight.color = TitleUI.Fade(GameUI.Green, Mathf.Repeat(Time.unscaledTime, 1.2f) < 0.8f ? 1f : 0.25f);
+        deviceLight.color = PipGone ? GameUI.Red : TitleUI.Fade(GameUI.Green, Mathf.Repeat(Time.unscaledTime, 1.2f) < 0.8f ? 1f : 0.25f);
 
         var keys = new Vector2(
             (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f),
@@ -369,6 +372,11 @@ public class MapScreen : MonoBehaviour
             if (stair != null && map.Locate(stair.transform.position, out Vector2 stairAt, out _)) stairs = StairsAround(map, stairAt);
         }
 
+        RectInt? grate = null;
+        VentGrate vent = goal != null && goal != here ? ObjectiveHighlight.VentOnTheWay(map) : null;
+        if (vent != null && vent.ShutDoor == null && map.Locate(vent.transform.position, out Vector2 ventAt, out _))
+            grate = new RectInt(Mathf.FloorToInt(ventAt.x) - 1, Mathf.FloorToInt(ventAt.y) - 1, 3, 3);
+
         if (drawnFrom != map) BuildRooms(map);
         PaintPlan(map, here, goal);
 
@@ -377,7 +385,7 @@ public class MapScreen : MonoBehaviour
         foreach ((TextMeshProUGUI label, StationMap.Room room) in roomLabels)
             label.color = room == here ? GameUI.Text : room == goal ? TargetColor : LabelColor;
 
-        RectInt? picked = goal != null ? goal.drawn : stairs;
+        RectInt? picked = grate ?? (goal != null ? goal.drawn : stairs);
         target.gameObject.SetActive(picked.HasValue);
         targetPin.gameObject.SetActive(picked.HasValue);
         if (picked.HasValue)
@@ -387,7 +395,7 @@ public class MapScreen : MonoBehaviour
             target.sizeDelta = new Vector2(area.width * CellSize, area.height * CellSize);
             pinTop = -area.y * CellSize + 6f;
             targetPin.anchoredPosition = new Vector2((area.x + area.width * 0.5f) * CellSize, pinTop);
-            targetText.text = (goal != null ? targetLabel : $"STAIRS {(up ? "UP" : "DOWN")} TO {targetLabel}").ToUpperInvariant();
+            targetText.text = (grate.HasValue ? $"VENT TO {targetLabel}" : goal != null ? targetLabel : $"STAIRS {(up ? "UP" : "DOWN")} TO {targetLabel}").ToUpperInvariant();
         }
 
         floorLabel.text = "//  " + map.floorName.ToUpperInvariant();
@@ -581,7 +589,7 @@ public class MapScreen : MonoBehaviour
         deviceLight = light.gameObject.AddComponent<Image>();
         deviceLight.color = GameUI.Green;
         deviceLight.raycastTarget = false;
-        TextMeshProUGUI badge = GameUI.Label("Badge", device, "SUIT NAV  //  PIP", 16f, GameUI.Dim, TextAlignmentOptions.Right, GameUI.Heading);
+        badge = GameUI.Label("Badge", device, "SUIT NAV  //  PIP", 16f, GameUI.Dim, TextAlignmentOptions.Right, GameUI.Heading);
         badge.characterSpacing = 10f;
         GameUI.Anchor(badge.rectTransform, 1f, 1f, 1f, 1f).pivot = new Vector2(1f, 1f);
         badge.rectTransform.anchoredPosition = new Vector2(-52f, -4f);

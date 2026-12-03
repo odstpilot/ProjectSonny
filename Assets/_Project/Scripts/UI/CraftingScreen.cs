@@ -22,6 +22,7 @@ public class CraftingScreen : MonoBehaviour
         public string id;
         public string name;
         public string description;
+        public string stat;
         public Inventory.Stack[] cost = new Inventory.Stack[0];
         public Sprite picture;
         public string lockedText;
@@ -138,7 +139,7 @@ public class CraftingScreen : MonoBehaviour
         if (card.recipe.Locked)
         {
             if (denied == null) denied = TitleUI.Crackle("Craft Denied", 0.12f, 0.4f);
-            voice.PlayOneShot(denied, 0.6f);
+            voice.PlayOneShot(denied, 0.6f * GameSettings.EffectsVolume);
             for (int flash = 0; flash < 3; flash++)
             {
                 card.status.color = Color.white;
@@ -151,7 +152,7 @@ public class CraftingScreen : MonoBehaviour
         if (!Inventory.Has(card.recipe.cost))
         {
             if (denied == null) denied = TitleUI.Crackle("Craft Denied", 0.12f, 0.4f);
-            voice.PlayOneShot(denied, 0.6f);
+            voice.PlayOneShot(denied, 0.6f * GameSettings.EffectsVolume);
             for (int flash = 0; flash < 3; flash++)
             {
                 for (int i = 0; i < card.recipe.cost.Length; i++)
@@ -295,6 +296,12 @@ public class CraftingScreen : MonoBehaviour
             TextMeshProUGUI about = GameUI.Label("About", card.rect, recipe.description, 24f, GameUI.Dim, TextAlignmentOptions.Top);
             about.textWrappingMode = TextWrappingModes.Normal;
             GameUI.Anchor(about.rectTransform, 0f, 0f, 1f, 1f, 30f, 200f, 30f, 232f);
+            if (!string.IsNullOrEmpty(recipe.stat))
+            {
+                TextMeshProUGUI stat = GameUI.Label("Stat", card.rect, recipe.stat, 18f, GameUI.Amber, TextAlignmentOptions.Top, GameUI.Heading);
+                stat.characterSpacing = 3f;
+                GameUI.Anchor(stat.rectTransform, 0f, 1f, 1f, 1f, 24f, -26f, 24f, 4f);
+            }
 
             const float slot = 112f;
             float left = (CardWidth - recipe.cost.Length * slot) * 0.5f;

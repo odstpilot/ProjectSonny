@@ -140,6 +140,10 @@ public class PlaceholderRobot : MonoBehaviour
     private PlayerController playerController;
     private State state = State.Patrol;
     private float nextChatter;
+    private float alertSaidAt = -10f, beepSaidAt = -10f;
+    private SpriteRenderer hpBack, hpFill;
+    private float hpShownUntil;
+    const float VoiceQuiet = 4f;
     private bool inView;
     private float chaseSince;
     private float stateTimer;
@@ -236,6 +240,7 @@ public class PlaceholderRobot : MonoBehaviour
         health.Died -= OnDied;
         all.Remove(this);
         StealthMeter.Clear(this);
+        if (hpBack != null) hpBack.enabled = hpFill.enabled = false;
     }
 
     void Start()
@@ -254,6 +259,7 @@ public class PlaceholderRobot : MonoBehaviour
 
     void Update()
     {
+        UpdateHealthBar();
         UpdateSquash();
         if (!bowing) UpdateEyeGlow();
         UpdateLookFrames();
@@ -387,6 +393,20 @@ public class PlaceholderRobot : MonoBehaviour
         }
     }
 
+    // it walks round the player, it doesn't shove them into things (only the lunge hits)
+    void FixedUpdate()
+    {
+        if (state == State.Lunge || player == null || playerCollider == null || !playerCollider.enabled || health.IsDead) return;
+        Vector2 velocity = rb.linearVelocity;
+        Vector2 toPlayer = (Vector2)player.position - rb.position;
+        if (velocity.sqrMagnitude < 0.0001f || toPlayer.sqrMagnitude > 9f) return;
+        ColliderDistance2D gap = rb.Distance(playerCollider);
+        if (!gap.isValid || gap.distance > 0.1f) return;
+        Vector2 into = toPlayer.normalized;
+        float push = Vector2.Dot(velocity, into);
+        if (push > 0f) rb.linearVelocity = velocity - into * push;
+    }
+
     public void Emp(float seconds)
     {
         if (health.IsDead) return;
@@ -449,9 +469,16 @@ public class PlaceholderRobot : MonoBehaviour
         switch (next)
         {
             case State.Chase:
-                if (state != State.Windup && state != State.Lunge && state != State.Recover && state != State.Catch) Sfx.At("Robot Alert", at, loudness);
+                if (state == State.Windup || state == State.Lunge || state == State.Recover || state == State.Catch) break;
+                if (Time.time - alertSaidAt < VoiceQuiet) break;
+                alertSaidAt = Time.time;
+                Sfx.At("Robot Alert", at, loudness);
                 break;
-            case State.Investigate: Sfx.At("Robot Beep", at, 0.7f * loudness, 0.8f, 8f); break;
+            case State.Investigate:
+                if (Time.time - beepSaidAt < VoiceQuiet || Time.time - alertSaidAt < VoiceQuiet) break;
+                beepSaidAt = Time.time;
+                Sfx.At("Robot Beep", at, 0.7f * loudness, 0.8f, 8f);
+                break;
             case State.Windup: Sfx.At("Robot Attack Windup", at, loudness); break;
             case State.Lunge: Sfx.At("Robot Attack Lunge", at, loudness); break;
             case State.Shorted: Sfx.At("Robot Shorted", at, loudness); break;
@@ -875,8 +902,48 @@ public class PlaceholderRobot : MonoBehaviour
         }
     }
 
+    // a small health bar over its head for a few seconds after a hit
+    void UpdateHealthBar()
+    {
+        const float Width = 0.8f, Height = 0.08f;
+        bool show = Time.time < hpShownUntil && !health.IsDead && body != null && body.enabled;
+        if (hpBack == null)
+        {
+            if (!show) return;
+            hpBack = BarPart("Health Bar", 30);
+            hpFill = BarPart("Health Bar Fill", 31);
+        }
+        hpBack.enabled = hpFill.enabled = show;
+        if (!show) return;
+        float left = Mathf.Clamp01(health.CurrentHealth / Mathf.Max(0.01f, health.maxHealth));
+        float fade = Mathf.Clamp01((hpShownUntil - Time.time) / 0.4f);
+        var over = new Vector3(transform.position.x, body.bounds.max.y + 0.18f, 0f);
+        hpBack.transform.position = over;
+        hpBack.transform.localScale = new Vector3(Width + 0.04f, Height + 0.04f, 1f);
+        hpFill.transform.position = over + new Vector3(-Width * 0.5f * (1f - left), 0f, 0f);
+        hpFill.transform.localScale = new Vector3(Width * left, Height, 1f);
+        hpFill.color = new Color(1f, 0.25f, 0.2f, fade);
+        hpBack.color = new Color(0f, 0f, 0f, 0.65f * fade);
+    }
+
+    static SpriteRenderer BarPart(string partName, int order)
+    {
+        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        part.sprite = CombatSprites.Square;
+        part.sortingLayerName = "Top";
+        part.sortingOrder = order;
+        return part;
+    }
+
+    void OnDestroy()
+    {
+        if (hpBack != null) Destroy(hpBack.gameObject);
+        if (hpFill != null) Destroy(hpFill.gameObject);
+    }
+
     void OnDamaged(DamageInfo info)
     {
+        hpShownUntil = Time.time + 3f;
         if (caster != null) caster.Interrupt();
         detection = 1f;
         if (player != null && !Locker.IsPlayerHidden) Remember();

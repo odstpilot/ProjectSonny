@@ -1,0 +1,22 @@
+Music sources. All five are CC0 (public domain), so no attribution is required.
+Downloaded from OpenGameArt.org on 2026-12-01.
+
+Resources/Music/Title.ogg
+  "Tragic ambient main menu" by brandon75689, CC0
+  https://opengameart.org/sites/default/files/ambientmain_0.ogg
+
+Resources/Music/Station.ogg
+  "Exploration Theme" by CleytonKauffman, CC0
+  https://opengameart.org/sites/default/files/exploration_theme.ogg
+
+Resources/Music/Fight.mp3
+  "Hunter-class Lifeform" by vitalezzz, CC0
+  https://opengameart.org/sites/default/files/hunter-class_lifeform_1.mp3
+
+Resources/Music/Boss.mp3
+  "Outworld" by vitalezzz, CC0
+  https://opengameart.org/sites/default/files/outworld_0.mp3
+
+Resources/Music/Ending.mp3
+  "At the end of hope" by Emma_MA, CC0
+  https://opengameart.org/sites/default/files/at%20the%20end%20of%20hope_0.mp3

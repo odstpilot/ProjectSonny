@@ -280,7 +280,14 @@ public static class TutorialLevelBuilder
         return tilemap;
     }
 
-    static void MakeSolid(Tilemap tilemap)
+    internal static Tilemap NewWalls(Grid grid, string tilemapName, int order)
+    {
+        Tilemap tilemap = CreateTilemap(grid, tilemapName, "Collision", Walkable.No);
+        tilemap.GetComponent<TilemapRenderer>().sortingOrder = order;
+        return tilemap;
+    }
+
+    internal static void MakeSolid(Tilemap tilemap)
     {
         GameObject go = tilemap.gameObject;
         go.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Static;
@@ -315,7 +322,7 @@ public static class TutorialLevelBuilder
         return Tiles.Floor;
     }
 
-    static int? EdgeTile(Map map, int x, int row, System.Func<char, bool> isOpen)
+    internal static int? EdgeTile(Map map, int x, int row, System.Func<char, bool> isOpen)
     {
         bool n = isOpen(map.At(x, row - 1));
         bool s = isOpen(map.At(x, row + 1));

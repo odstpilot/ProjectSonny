@@ -152,22 +152,22 @@ public class PipManager : MonoBehaviour
     };
 
     [Header("Chapter 3 - The Reactor")]
-    [Tooltip("The core's first surge.")]
-    [TextArea] public string[] surgeWarning = { "~!The core's surging! Get behind one of those lead walls, now!" };
-    [Tooltip("Once the first surge has passed.")]
-    [TextArea] public string[] afterFirstSurge = { "~And the bots just... bowed to it... okay that's creepy, but it's a breather, use it" };
+    [Tooltip("Before every surge, one line each in turn and then any of them. It cuts in over whatever Pip's saying, so keep them short.")]
+    [TextArea] public string[] surgeWarning =
+    {
+        "Surge coming, get behind a [lead wall], now!",
+        "Another surge, get behind lead!",
+        "It's flaring again, lead wall, go!",
+    };
     [Tooltip("The lockdown starting, behind the reactor.")]
-    [TextArea] public string[] lockdownStarts = { "~It's locking you in back here, and the containment gates are opening... here they come!" };
-    [Tooltip("Each wave after the first, one line each, in turn.")]
-    [TextArea] public string[] lockdownNextWave = { "~More coming out!", "~!Another lot, watch the coil ones, they call down lightning", "~Last of them, I think, hang in there" };
+    [TextArea] public string[] lockdownStarts = { "~It's a lockdown, so beat the bots and it'll lift!" };
     [Tooltip("Pip's last words, once the last bot's down (SuitHelper.Die): cut off partway, wherever it falls. Then it's gone for good.")]
     [TextArea] public string lastWords = "~Tech... that lightning got into the suit, I can't hold on, you'll have to do the rest without me";
     [Tooltip("Walking into the reactor core: the start of Chapter 3.")]
     [TextArea] public string[] reactorArrival =
     {
-        "~Radiation's leaking out all over, and wading through that yellow stuff's gonna slow you right down",
-        "~Stairs down are round the back of the reactor... and uhh, there's a lot of bots in here",
-        "~And if the core starts flaring, get behind one of those lead walls",
+        "~Stairs down are round the back of the reactor, and that yellow stuff slows you right down",
+        "~And when the core flares, hide behind a [lead wall]",
     };
     [Tooltip("Let into the control room as one of Sonny's units.")]
     [TextArea] public string[] controlRoomLetIn =

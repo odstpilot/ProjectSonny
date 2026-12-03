@@ -130,20 +130,15 @@ MonoBehaviour:
   upperDeckNoBench:
   - ~The reactor core's the way down but your badge is dead... the comms ring's relay might switch it back on though
   surgeWarning:
-  - ~!The core's surging! Get behind one of those lead walls, now!
-  afterFirstSurge:
-  - ~And the bots just... bowed to it... okay that's creepy, but it's a breather, use it
+  - Surge coming, get behind a [lead wall], now!
+  - Another surge, get behind lead!
+  - It's flaring again, lead wall, go!
   lockdownStarts:
-  - ~It's locking you in back here, and the containment gates are opening... here they come!
-  lockdownNextWave:
-  - ~More coming out!
-  - ~!Another lot, watch the coil ones, they call down lightning
-  - ~Last of them, I think, hang in there
+  - ~It's a lockdown, so beat the bots and it'll lift!
   lastWords: ~Tech... that lightning got into the suit, I can't hold on, you'll have to do the rest without me
   reactorArrival:
-  - ~Radiation's leaking out all over, and wading through that yellow stuff's gonna slow you right down
-  - ~Stairs down are round the back of the reactor... and uhh, there's a lot of bots in here
-  - ~And if the core starts flaring, get behind one of those lead walls
+  - ~Stairs down are round the back of the reactor, and that yellow stuff slows you right down
+  - ~And when the core flares, hide behind a [lead wall]
   controlRoomLetIn:
   - ~It thinks a unit just walked in, so don't give it a reason to look twice
   stuckNudges:
@@ -207,5 +202,4 @@ MonoBehaviour:
     - ~Think about what the units said in the broadcasts, and answer like them, not like you
   - objective: Get into the control room
     lines:
-    - ~The reactor's badge door should open for you now
-    - ~Down the reactor's stairs, the control room's at the bottom
+    - ~Through the reactor and down its stairs, the control room's at the bottom

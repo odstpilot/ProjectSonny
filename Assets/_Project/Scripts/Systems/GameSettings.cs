@@ -137,9 +137,11 @@ public static class GameSettings
         ApplyVolume();
     }
 
+    public static float HeardVolume => MuteInBackground && !focused ? 0f : MasterVolume;
+
     static void ApplyVolume()
     {
-        AudioListener.volume = MuteInBackground && !focused ? 0f : MasterVolume;
+        AudioListener.volume = HeardVolume;
     }
 
     static void ApplyFrameRate()

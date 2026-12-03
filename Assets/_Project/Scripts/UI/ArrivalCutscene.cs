@@ -68,6 +68,8 @@ public class ArrivalCutscene : MonoBehaviour
     private AudioClip hiss;
     private Vector2 dock;
 
+    static ArrivalCutscene playing;
+
     void OnDestroy() => Playing = false;
 
     public static bool Playing { get; private set; }
@@ -76,33 +78,41 @@ public class ArrivalCutscene : MonoBehaviour
     {
         Playing = true;
         var cutscene = new GameObject("Arrival Cutscene", typeof(RectTransform)).AddComponent<ArrivalCutscene>();
+        playing = cutscene;
         cutscene.Build();
         yield return cutscene.Run();
         Destroy(cutscene.gameObject);
         Playing = false;
     }
 
+    // skipped: straight to black from wherever it got to
+    public static IEnumerator Cut()
+    {
+        if (playing == null) yield break;
+        Color from = playing.black.color;
+        float loud = playing.rumble.volume;
+        for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+        {
+            playing.black.color = Color.Lerp(from, Color.black, t / 0.6f);
+            playing.rumble.volume = loud * (1f - t / 0.6f);
+            yield return null;
+        }
+        Destroy(playing.gameObject);
+        Playing = false;
+    }
+
     IEnumerator Run()
     {
-        float end = FadeOutStart + FadeOutTime;
+        const float End = FadeOutStart + FadeOutTime;
         bool docked = false;
         int logLine = -1;
-        float fadeFrom = 0f;
-        float fadeOutAt = FadeOutStart;
         SoundManager.Setup(rumble, "Pod Rumble", rumbleClip);
         rumble.loop = true;
         rumble.volume = 0f;
         rumble.Play();
 
-        for (float t = 0f; t < end; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < End; t += Time.unscaledDeltaTime)
         {
-            if (t < fadeOutAt && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape)))
-            {
-                fadeOutAt = t;
-                fadeFrom = black.color.a;
-                end = t + 0.6f;
-            }
-
             float podProgress = TitleUI.Phase(t, 1f, DockTime);
             UpdatePod(podProgress, t);
             UpdateView(t);
@@ -124,7 +134,7 @@ public class ArrivalCutscene : MonoBehaviour
                 log.text = shown < text.Length ? text.Substring(0, shown) + "_" : text + (cursor ? "_" : "");
             }
 
-            float fade = t >= fadeOutAt ? Mathf.Lerp(fadeFrom, 1f, TitleUI.Phase(t, fadeOutAt, end))
+            float fade = t >= FadeOutStart ? TitleUI.Phase(t, FadeOutStart, End)
                        : t < FadeInEnd ? 1f - TitleUI.EaseOut(t / FadeInEnd)
                        : 0f;
             black.color = new Color(0f, 0f, 0f, fade);
@@ -222,9 +232,6 @@ public class ArrivalCutscene : MonoBehaviour
         log = GameUI.Label("Log", bottom, "", 32f, LogColor, TextAlignmentOptions.Left);
         GameUI.Anchor(log.rectTransform, 0f, 0f, 1f, 1f, 90f, 0f, 400f, 0f);
         log.characterSpacing = 4f;
-        TextMeshProUGUI skip = GameUI.Label("Skip", bottom, "SPACE  SKIP", 16f, TitleUI.Fade(GameUI.Dim, 0.7f), TextAlignmentOptions.Right);
-        GameUI.Anchor(skip.rectTransform, 0f, 0f, 1f, 1f, 0f, 0f, 90f, 0f);
-        skip.characterSpacing = 6f;
 
         black = GameUI.Fill(GameUI.NewRect("Fade", transform)).gameObject.AddComponent<Image>();
         black.color = Color.black;

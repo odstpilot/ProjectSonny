@@ -232,6 +232,7 @@ public class FallingDebris : MonoBehaviour
 
     void HurtWhatsUnderneath(Vector2 point, SpriteRenderer chunk)
     {
+        if (damage <= 0f) return;
         float radius = 0.45f * Mathf.Max(0.8f, chunk.bounds.size.x * 0.6f);
         var alreadyHit = new HashSet<IDamageable>();
         foreach (Collider2D col in Physics2D.OverlapCircleAll(point, radius))

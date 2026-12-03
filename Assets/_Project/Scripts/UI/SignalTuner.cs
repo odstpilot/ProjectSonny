@@ -316,7 +316,7 @@ public class SignalTuner : MonoBehaviour
             if (lockHeld >= LockHoldTime) StartCoroutine(Lock());
         }
 
-        staticSource.volume = IsLocked ? 0f : Mathf.Lerp(0.5f, 0.03f, match);
+        staticSource.volume = IsLocked ? 0f : Mathf.Lerp(0.5f, 0.03f, match) * GameSettings.EffectsVolume;
         noise.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.3f, 0f, match));
         noise.uvRect = new Rect(Random.value, Random.value, 1.3f, 0.5f);
 
@@ -350,7 +350,7 @@ public class SignalTuner : MonoBehaviour
             turnedSinceTick[i] = 0f;
             if (Time.unscaledTime - lastTick < 0.035f) continue;
             lastTick = Time.unscaledTime;
-            sfx.PlayOneShot(tickClip, 0.25f);
+            sfx.PlayOneShot(tickClip, 0.25f * GameSettings.EffectsVolume);
         }
     }
 
@@ -359,7 +359,7 @@ public class SignalTuner : MonoBehaviour
         IsLocked = true;
         status.text = "LOCKED";
         status.color = LockedColor;
-        sfx.PlayOneShot(lockClip, 0.7f);
+        sfx.PlayOneShot(lockClip, 0.7f * GameSettings.EffectsVolume);
         Terminal.MarkHacked();
 
         var from = (float[])values.Clone();

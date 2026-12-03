@@ -202,12 +202,20 @@ public static class SoundDefaults
         new Entry("PA Click", SoundCategory.SoundEffect, 0.6f, "The speakers closing." + MadeInCode),
     };
 
+    public static readonly Entry[] SonnyFight =
+    {
+        new Entry("Shield Ping", SoundCategory.SoundEffect, 1f, "A hit bouncing off Sonny's shield." + MadeInSfx),
+        new Entry("Lamp Break", SoundCategory.SoundEffect, 0.64f, "A wall lamp smashing and cutting out. Quieter the further away it is.", Sfx + "/636578__swag1773__cutting-power.wav"),
+        new Entry("Sonny Laser Charge", SoundCategory.SoundEffect, 1f, "Sonny's laser charging up: a rising whine." + MadeInSfx),
+        new Entry("Sonny Laser", SoundCategory.SoundEffect, 1f, "Sonny's laser sweeping the room: a long harsh buzz." + MadeInSfx),
+    };
+
     public static readonly (string label, Entry[][] sets)[] Menu =
     {
         ("Tutorial", new[] { Player, Tutorial, Sonny, Combat }),
         ("Chapter 1", new[] { Player, Floor, Sonny, ChapterOne, Combat }),
         ("Chapter 2", new[] { Player, Floor, Sonny, ChapterOne, Vents, Combat, Haunting }),
-        ("Chapter 3", new[] { Player, Floor, Sonny, ChapterOne, Vents, Combat, Haunting }),
+        ("Chapter 3", new[] { Player, Floor, Sonny, ChapterOne, Vents, Combat, Haunting, SonnyFight }),
         ("Combat", new[] { Combat }),
         ("Vents", new[] { Vents }),
         ("Floor (1 or 2)", new[] { Player, Floor }),

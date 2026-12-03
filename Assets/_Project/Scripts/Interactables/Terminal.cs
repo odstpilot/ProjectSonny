@@ -60,7 +60,7 @@ public abstract class Terminal : MonoBehaviour
 
         if (free && DistanceToPlayer() <= interactRange)
         {
-            InteractPrompt.Show(this, PromptPoint, $"{InteractKey}  {PromptText}", screenFont);
+            InteractPrompt.Show(this, PromptPoint, Available ? $"{InteractKey}  {PromptText}" : PromptText, screenFont);
             if (InteractPrompt.Pressed(this, InteractKey)) Interact();
         }
         else

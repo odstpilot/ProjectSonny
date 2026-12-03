@@ -118,7 +118,7 @@ public class LockerView : MonoBehaviour
 
     void LateUpdate()
     {
-        if (openLocker != null && !beingPulled) UpdateInside();
+        if (openLocker != null && !beingPulled && !PauseMenu.IsPaused) UpdateInside();
     }
 
     public IEnumerator PullOut()

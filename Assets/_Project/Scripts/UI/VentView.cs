@@ -311,7 +311,7 @@ public class VentView : MonoBehaviour
 
     void LateUpdate()
     {
-        if (cells == null) return;
+        if (cells == null || PauseMenu.IsPaused) return;
 
         float deltaTime = Time.unscaledDeltaTime;
         UpdateTorch(deltaTime);

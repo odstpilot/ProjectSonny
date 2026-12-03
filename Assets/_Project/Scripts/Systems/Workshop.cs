@@ -16,7 +16,7 @@ public class Workshop : MonoBehaviour
     [Tooltip("The EMP it makes (Data/Weapons/EMP), and the crowbar (Data/Weapons/Crowbar).")]
     public EmpWeaponData emp;
     public WeaponData crowbar;
-    [Tooltip("The blaster it makes (Data/Weapons/Blaster): hold to charge, let go to fire.")]
+    [Tooltip("The blaster it makes (Data/Weapons/Blaster): hold to charge, it fires when full.")]
     public WeaponData blaster;
     public Inventory.Stack[] empCost =
     {
@@ -83,6 +83,7 @@ public class Workshop : MonoBehaviour
     public bool Unlocked => string.IsNullOrEmpty(unlockCredential) || AccessCredentials.Has(unlockCredential);
     private readonly HashSet<string> upgraded = new HashSet<string>();
     private readonly List<CraftingScreen.Recipe> madeAtBench = new List<CraftingScreen.Recipe>();
+    private CraftingBench usingBench;
 
     void OnEnable()
     {
@@ -153,16 +154,41 @@ public class Workshop : MonoBehaviour
         }
     }
 
-    public CraftingScreen.Recipe[] Recipes
+    public CraftingScreen.Recipe[] Recipes => RecipesFor(false);
+
+    CraftingScreen.Recipe[] RecipesFor(bool open)
     {
-        get
+        CraftingScreen.Recipe[] recipes = crowbarOnBench ? AllRecipes : System.Array.FindAll(AllRecipes, r => r.id != CrowbarId);
+        if (!open && !Unlocked)
+            foreach (CraftingScreen.Recipe recipe in recipes)
+                if (recipe.id != EmpId) recipe.lockedText = lockedText;
+        return recipes;
+    }
+
+    // another bench that crafts from the same list, everything unlocked
+    public void AddBench(CraftingBench extra)
+    {
+        if (extra != null) extra.Used += () => StartCoroutine(UseBench(extra, true));
+    }
+
+    // parts still missing for everything not made yet
+    public List<Inventory.Material> Missing()
+    {
+        var need = new Dictionary<Inventory.Material, int>();
+        foreach (CraftingScreen.Recipe recipe in RecipesFor(true))
         {
-            CraftingScreen.Recipe[] recipes = crowbarOnBench ? AllRecipes : System.Array.FindAll(AllRecipes, r => r.id != CrowbarId);
-            if (!Unlocked)
-                foreach (CraftingScreen.Recipe recipe in recipes)
-                    if (recipe.id != EmpId) recipe.lockedText = lockedText;
-            return recipes;
+            if (Inventory.Made(recipe.id)) continue;
+            foreach (Inventory.Stack part in recipe.cost)
+            {
+                need.TryGetValue(part.material, out int count);
+                need[part.material] = count + part.count;
+            }
         }
+        var missing = new List<Inventory.Material>();
+        foreach (Inventory.Material material in Inventory.Materials)
+            if (need.TryGetValue(material, out int count))
+                for (int i = Inventory.Count(material); i < count; i++) missing.Add(material);
+        return missing;
     }
 
     CraftingScreen.Recipe[] AllRecipes => new[]
@@ -171,16 +197,19 @@ public class Workshop : MonoBehaviour
         {
             id = EmpId, name = "EMP", cost = empCost, picture = EmpPicture,
             description = "A pulse that shorts out every bot and camera in front of you for a few seconds.",
+            stat = emp != null ? emp.DamageText : "",
         },
         new CraftingScreen.Recipe
         {
             id = CrowbarId, name = "Crowbar", cost = crowbarCost, picture = CrowbarPicture,
-            description = "Four metal sheets, rolled and bent. Something to swing at a bot that gets too close.",
+            description = "Two metal sheets, rolled and bent. Something to swing at a bot that gets too close.",
+            stat = crowbar != null ? crowbar.DamageText : "",
         },
         new CraftingScreen.Recipe
         {
             id = BlasterId, name = "Blaster", cost = blasterCost, picture = blaster != null && blaster.sprite != null ? blaster.sprite : EmpPicture,
-            description = "Hold to charge a ball of energy, let go when it's full. It blows up on whatever it hits.",
+            description = "Hold to charge a ball of energy, it fires when it's full. It blows up on whatever it hits.",
+            stat = blaster != null ? blaster.DamageText : "",
         },
         new CraftingScreen.Recipe
         {
@@ -207,21 +236,26 @@ public class Workshop : MonoBehaviour
             "Only the EMP can be made for now. The rest of the bench unlocks once you've got a unit's access from the comms ring."),
     };
 
-    void OnBench() => StartCoroutine(UseBench());
+    void OnBench() => StartCoroutine(UseBench(bench, false));
 
-    IEnumerator UseBench()
+    IEnumerator UseBench(CraftingBench at, bool open)
     {
         madeAtBench.Clear();
+        usingBench = at;
         if (!toldHowTo)
         {
             toldHowTo = true;
             TipCard.Log("The workbench", BenchTips);
         }
-        yield return CraftingScreen.Show(Recipes);
-        if (bench != null) bench.Done();
+        yield return CraftingScreen.Show(RecipesFor(open));
+        if (at != null) at.Done();
         foreach (CraftingScreen.Recipe made in madeAtBench)
         {
-            if (made.id == EmpId)
+            if (made.id == EmpId && open)
+            {
+                if (SuitHelper.Exists) SuitHelper.Get().Tell(PipManager.Lines.empMade);
+            }
+            else if (made.id == EmpId)
             {
                 if (SuitHelper.Exists) SuitHelper.Get().Tell(PipManager.Lines.empMade);
                 Teach();
@@ -240,7 +274,8 @@ public class Workshop : MonoBehaviour
         madeAtBench.Add(recipe);
         if (recipe.id == ServoId || recipe.id == PlatingId) Upgrade(recipe.id);
         else Give(recipe.id, true);
-        if (bench != null) bench.Burst();
+        CraftingBench at = usingBench != null ? usingBench : bench;
+        if (at != null) at.Burst();
     }
 
     void Give(string id, bool equip)

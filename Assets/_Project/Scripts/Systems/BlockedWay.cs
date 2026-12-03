@@ -12,6 +12,8 @@ public class BlockedWay : MonoBehaviour
     public char arriveInRoom;
     [Tooltip("Only while this is the objective. Empty for any time.")]
     public string afterObjective = "";
+    [Tooltip("Or while it's any of these.")]
+    public string[] alsoAfter = new string[0];
 
     [Tooltip("The technician, finding it.")]
     [TextArea] public string[] technicianLines = new string[0];
@@ -31,11 +33,16 @@ public class BlockedWay : MonoBehaviour
     public string stage = "";
     public Vector2 standAt;
 
+    public bool Reached { get; private set; }
+    // something else is still going on, so not yet
+    public bool Held { get; set; }
+
     IEnumerator Start()
     {
         if (player == null) player = FindAnyObjectByType<PlayerController>();
         if (player == null || (spots.Length == 0 && arriveInRoom == '\0')) yield break;
         while (!Found()) yield return null;
+        Reached = true;
 
         TechnicianVoice.Hush();
         if (SuitHelper.Exists) SuitHelper.Get().Hush();
@@ -47,7 +54,9 @@ public class BlockedWay : MonoBehaviour
 
     bool Found()
     {
-        if (!string.IsNullOrEmpty(afterObjective) && TutorialHud.Get().Objective != afterObjective) return false;
+        if (Held) return false;
+        string now = TutorialHud.Get().Objective;
+        if (!string.IsNullOrEmpty(afterObjective) && now != afterObjective && System.Array.IndexOf(alsoAfter, now) < 0) return false;
         Vector2 at = player.transform.position;
         if (arriveInRoom != '\0')
         {
@@ -62,6 +71,7 @@ public class BlockedWay : MonoBehaviour
     public void ResumePassed()
     {
         StopAllCoroutines();
+        Reached = true;
         SetObjective();
     }
 

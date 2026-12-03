@@ -20,9 +20,13 @@ public class VentGrate : MonoBehaviour
     public Vector2 exitOffset = new Vector2(0f, -1f);
     [Tooltip("Draws the grate in code in place of the child's sprite. Off keeps the sprite as it is.")]
     public bool drawGrate = true;
+    [Tooltip("The arrows and the map take the ducts between grates with this on as a way through.")]
+    public bool onTheWay;
 
     static readonly List<VentGrate> all = new List<VentGrate>();
 
+    // while it's set, the arrows point at this door and not the grate
+    public Teleporter ShutDoor { get; set; }
     public Vector2 ExitPoint => (Vector2)transform.position + exitOffset;
     public VentNetwork Network => network != null ? network : (network = FindAnyObjectByType<VentNetwork>());
     Vector3 PromptPoint =>
@@ -140,7 +144,7 @@ public class VentGrate : MonoBehaviour
 
     bool CanPlayerAct()
     {
-        if (Time.timeScale <= 0f || Locker.IsPlayerHidden) return false;
+        if (Time.timeScale <= 0f || Locker.IsPlayerHidden || DialogueBox.Busy) return false;
         if (playerController != null && !playerController.enabled) return false;
         return playerHealth == null || !playerHealth.IsDead;
     }

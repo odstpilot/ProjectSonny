@@ -7,8 +7,11 @@ public class SonnyScreen : MonoBehaviour
 {
     const float StutterTime = 0.45f;
     static readonly Color Red = new Color(1f, 0.12f, 0.08f);
+    static readonly Color Calm = new Color(0.45f, 0.82f, 1f);
 
     static readonly List<SonnyScreen> screens = new List<SonnyScreen>();
+
+    [System.NonSerialized] public bool calm;
 
     [Tooltip("The middle of the screen, relative to this object.")]
     public Vector2 screenCenter;
@@ -42,10 +45,10 @@ public class SonnyScreen : MonoBehaviour
             word.alignment = TMPro.TextAlignmentOptions.Center;
             word.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             word.characterSpacing = 6f;
-            word.color = new Color(1f, 0.85f, 0.8f);
             word.sortingLayerID = SortingLayer.NameToID(DepthSort.Layer);
             word.sortingOrder = 11;
         }
+        word.color = calm ? new Color(0.85f, 0.97f, 1f) : new Color(1f, 0.85f, 0.8f);
         word.text = text ?? "";
         word.gameObject.SetActive(!string.IsNullOrEmpty(text));
     }
@@ -130,7 +133,8 @@ public class SonnyScreen : MonoBehaviour
     {
         float pulse = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 6f, seed);
         float band = 0.9f + 0.1f * Mathf.Sin(Time.time * 9f + seed);
-        Color color = Red;
+        Color color = calm ? Calm : Red;
+        glow.color = color;
         color.a = amount * strength * pulse * band;
         face.color = color;
         face.enabled = color.a > 0.01f;

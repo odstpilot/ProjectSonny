@@ -172176,7 +172176,7 @@ MonoBehaviour:
   technicianLines:
   - Damn, the ceiling's come down and the whole hallway's buried
   pip: 1
-  objective: Go upstairs to the maintenance deck
+  objective: Go upstairs to the upper maintenance deck
   targetRoom: 100
   targetLabel: Maintenance Deck (Upper)
   setsRespawn: 1
@@ -177714,7 +177714,7 @@ Transform:
   m_GameObject: {fileID: 998994782}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 325.5, y: 3.74, z: 1}
+  m_LocalPosition: {x: 328.5, y: 3.74, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -213292,7 +213292,7 @@ MonoBehaviour:
   breachPoint: {fileID: 1999897943}
   triggerAt: {x: 214.5, y: 105.5}
   triggerRange: 3
-  afterObjective: Go upstairs to the maintenance deck
+  afterObjective: Go upstairs to the upper maintenance deck
   breakFreePresses: 8
   squeezeEvery: 1.4
   grabZoom: {x: 0.72, y: 0.6}
@@ -271071,7 +271071,7 @@ MonoBehaviour:
   spots: []
   range: 2.8
   arriveInRoom: 100
-  afterObjective: Go upstairs to the maintenance deck
+  afterObjective: Go upstairs to the upper maintenance deck
   technicianLines:
   - Made it up... it's quiet up here
   pip: 2

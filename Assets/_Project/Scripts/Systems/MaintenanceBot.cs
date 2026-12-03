@@ -329,7 +329,7 @@ public class MaintenanceBot : MonoBehaviour
         if (speech == null) speech = CrewSpeech.Create(transform);
         speech.Show(line, 1.6f);
         voice.pitch = voicePitch * Random.Range(0.9f, 1.1f);
-        voice.PlayOneShot(BeepClip);
+        voice.PlayOneShot(BeepClip, GameSettings.EffectsVolume);
     }
 
     void Face(Vector2 direction)

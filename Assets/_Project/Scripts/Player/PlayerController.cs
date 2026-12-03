@@ -121,8 +121,12 @@ public class PlayerController : MonoBehaviour
         DepthSort.Group(gameObject);
     }
 
+    static PlayerController lastScripted;
+    public static bool AnyScripted => lastScripted != null && lastScripted.scripted && lastScripted.isActiveAndEnabled;
+
     public void SetScriptedInput(Vector2 move, bool sprint)
     {
+        lastScripted = this;
         scripted = true;
         scriptedMove = move;
         scriptedSprint = sprint;
@@ -149,7 +153,7 @@ public class PlayerController : MonoBehaviour
             movement = Vector2.zero;
 
         if (scripted) IsCrouching = false;
-        else UpdateCrouch();
+        else if (Time.timeScale > 0f) UpdateCrouch();
 
         bool isMoving = movement != Vector2.zero;
         bool sprintHeld = scripted ? scriptedSprint : Input.GetKey(KeyCode.LeftShift);
@@ -433,12 +437,8 @@ public class PlayerController : MonoBehaviour
 
     private void CaughtBy(GameObject other)
     {
-        if (!other.CompareTag("Enemy")) return;
-
+        if (!other.CompareTag("Enemy") || other.GetComponentInParent<WeepingAngel>() != null) return;
         if (health != null) health.Kill(other);
-        if (other.TryGetComponent<Warden>(out var warden))
-        {
-        }
     }
 
     void HandleFootsteps(bool isMoving, bool isSprinting)

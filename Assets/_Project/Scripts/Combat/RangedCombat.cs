@@ -57,7 +57,7 @@ public class RangedCombat : MonoBehaviour
         else
         {
             bool fire = Weapon.automatic ? Input.GetMouseButton(0) : Input.GetMouseButtonDown(0);
-            if (fire && IsReady && !PipLog.MouseOverIcon)
+            if (fire && IsReady && !PipLog.MouseOverIcon && !DialogueBox.Busy)
                 Fire();
         }
 
@@ -77,7 +77,7 @@ public class RangedCombat : MonoBehaviour
     {
         if (!charging)
         {
-            if (!Input.GetMouseButton(0) || !IsReady) return;
+            if (!Input.GetMouseButton(0) || !IsReady || DialogueBox.Busy) return;
 
             AimAtMouse();
             charging = true;

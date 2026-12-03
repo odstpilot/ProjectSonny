@@ -251,7 +251,14 @@ public class VentNetwork : MonoBehaviour
         playerHealthHandler = found.GetComponent<PlayerHealthHandler>();
     }
 
-    void OnDisable()
+    void OnDisable() => Eject();
+
+    public static void ForceOutPlayer()
+    {
+        if (occupied != null) occupied.Eject();
+    }
+
+    void Eject()
     {
         if (state == State.Outside) return;
 

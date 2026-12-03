@@ -65,7 +65,7 @@ public class ObjectiveGuide : MonoBehaviour
             "~If something spots you, break its line of sight or get in a locker",
             "~The control room's pinned on your map, [M]",
         }),
-        new Entry("Go upstairs to the maintenance deck", "The stairs are at the far end of the maintenance deck", new[]
+        new Entry("Go upstairs to the upper maintenance deck", "The stairs are at the far end of the maintenance deck", new[]
         {
             "~Stairs are at the top of the maintenance deck, follow the arrows",
         }),
@@ -98,6 +98,11 @@ public class ObjectiveGuide : MonoBehaviour
         {
             "~The reactor's badge door should open for you now",
             "~Down the reactor's stairs, the control room's at the bottom",
+        }),
+        new Entry("Crawl to the control room", "In at the vent grate [E]  [W] crawl  [A] [D] turn  [C] quiet", null, new[]
+        {
+            "That grate in the corner... E, and I'm in",
+            "Hold C over the dented bits, keep it quiet, and just look for the next grate... okay",
         }),
     };
 

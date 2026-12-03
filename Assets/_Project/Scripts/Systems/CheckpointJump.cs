@@ -50,20 +50,32 @@ public static class CheckpointJump
         new Stage("Chapter3", Start, "From the top (just inside the reactor core)"),
         new Stage("Chapter3", "reactor-lockdown", "Reactor core, far side: a step short of the lockdown (armed)"),
         new Stage("Chapter3", "reactor-cleared", "Reactor core: lockdown beaten, at the stairs down (armed)"),
-        new Stage("Chapter3", "control-room", "In the control room, let in as a unit"),
+        new Stage("Chapter3", "control-vents", "Down the stairs: control room door caved in, into the vents (armed)"),
+        new Stage("Chapter3", "control-room", "In the control room, out of the vents (Sonny, from the walk-in)"),
+        new Stage("Chapter3", "sonny-second-wave", "Sonny fight: it tears off its base (front pylons down)"),
+        new Stage("Chapter3", "sonny-last-pylons", "Sonny fight: knocked down, back pylons open"),
+        new Stage("Chapter3", "sonny-core", "Sonny fight: shield down, break the core"),
+        new Stage("Chapter3", "ending", "Sonny's dead: the flare and the ending"),
     };
 
     public static void Go(string scene, string stage)
     {
+        if (Prepare(scene, stage)) SceneManager.LoadScene(scene);
+    }
+
+    // set up the jump without loading, for a menu that loads the scene itself
+    public static bool Prepare(string scene, string stage)
+    {
         if (!Application.CanStreamedLevelBeLoaded(scene))
         {
             Debug.LogWarning($"CheckpointJump: there's no scene called \"{scene}\" in the build settings.");
-            return;
+            return false;
         }
         Time.timeScale = 1f;
+        Teleporter.ReleaseAll();
         if (stage == Start) SaveGame.DoneResuming();
         else SaveGame.JumpTo(scene, stage);
-        SceneManager.LoadScene(scene);
+        return true;
     }
 
 #if UNITY_EDITOR
@@ -80,14 +92,13 @@ public static class CheckpointJump
     }
 #endif
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void MakePanel()
     {
+        if (!Application.isEditor && !Debug.isDebugBuild) return;
         var panel = new GameObject("Checkpoint Jump (F9)").AddComponent<CheckpointJumpPanel>();
         Object.DontDestroyOnLoad(panel.gameObject);
     }
-#endif
 }
 
 public class CheckpointJumpPanel : MonoBehaviour
@@ -99,6 +110,7 @@ public class CheckpointJumpPanel : MonoBehaviour
     void Update()
     {
         if (!Input.GetKeyDown(CheckpointJump.PanelKey)) return;
+        if (!open && FindAnyObjectByType<TitleScreen>() != null) return;
         open = !open;
         if (open)
         {

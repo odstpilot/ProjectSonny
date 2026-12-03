@@ -19,12 +19,13 @@ public class MeleeCombat : MonoBehaviour
     public MeleeWeaponData Weapon { get; set; }
     public bool IsBusy => charging || lockTimer > 0f;
     public float ChargePercent { get; private set; }
+    public float Readiness => cooldownLength <= 0f ? 1f : Mathf.Clamp01(1f - (readyAt - Time.time) / cooldownLength);
 
     private PlayerCombat combat;
     private bool charging;
     private bool chargeVisible;
     private float chargeStartTime;
-    private float cooldownTimer;
+    private float readyAt, cooldownLength;
     private float lockTimer;
     private Vector2 attackDirection = Vector2.down;
     private readonly HashSet<IDamageable> hitThisSwing = new HashSet<IDamageable>();
@@ -38,12 +39,11 @@ public class MeleeCombat : MonoBehaviour
     {
         if (Weapon == null || Time.timeScale == 0f) return;
 
-        cooldownTimer -= Time.deltaTime;
         lockTimer -= Time.deltaTime;
 
         if (!charging)
         {
-            if (Input.GetMouseButtonDown(0) && cooldownTimer <= 0f && !PipLog.MouseOverIcon)
+            if (Input.GetMouseButtonDown(0) && Time.time >= readyAt && !PipLog.MouseOverIcon && !DialogueBox.Busy)
             {
                 if (Weapon.canCharge)
                 {
@@ -76,7 +76,6 @@ public class MeleeCombat : MonoBehaviour
     void UpdatePose()
     {
         PlayerController controller = combat.Controller;
-        controller.sideFacingOnly = charging;
         controller.chargeShake = chargeVisible ? (ChargePercent >= 1f ? 1f : Mathf.Lerp(0.25f, 0.7f, ChargePercent)) : 0f;
 
         if (lockTimer > 0f)
@@ -100,9 +99,9 @@ public class MeleeCombat : MonoBehaviour
     {
         float duration = charged ? Weapon.chargedSwingDuration : Weapon.swingDuration;
 
-        Vector2 facing = combat.Controller.Facing;
-        attackDirection = facing.x != 0f ? facing : combat.Controller.SideFacing;
-        cooldownTimer = Mathf.Max(Weapon.cooldown, duration) + recoveryTime;
+        attackDirection = combat.Controller.Facing;
+        cooldownLength = Mathf.Max(Weapon.cooldown, duration) + recoveryTime;
+        readyAt = Time.time + cooldownLength;
         lockTimer = charged ? Weapon.chargedLockDuration : Weapon.lockDuration;
 
         combat.Controller.SetAnimTrigger(charged ? PlayerAnimParams.ChargedSwing : PlayerAnimParams.Swing);

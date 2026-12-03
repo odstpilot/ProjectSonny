@@ -193,7 +193,7 @@ public class InventoryScreen : MonoBehaviour
             row.icon.sprite = InventoryHud.WeaponIcon(weapon);
             row.icon.enabled = row.icon.sprite != null;
             row.name.text = weapon.displayName.ToUpperInvariant();
-            row.use.text = HowItsUsed(weapon);
+            row.use.text = HowItsUsed(weapon) + "  <color=#FFAE52>" + weapon.DamageText + "</color>";
             row.key.text = (i + 1).ToString();
             row.inHand.enabled = holding;
             row.flash = Mathf.MoveTowards(row.flash, 0f, dt * 3f);
@@ -234,7 +234,7 @@ public class InventoryScreen : MonoBehaviour
     static string HowItsUsed(WeaponData weapon) => weapon switch
     {
         EmpWeaponData _ => "Pulse: stuns bots and cameras",
-        BlasterWeaponData _ => "Hold to charge, let go to fire",
+        BlasterWeaponData _ => "Hold to charge and fire",
         RangedWeaponData _ => "Point and click to shoot",
         MeleeWeaponData _ => "Swing, up close",
         _ => "",

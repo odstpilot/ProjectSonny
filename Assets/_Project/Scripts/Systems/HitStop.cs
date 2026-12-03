@@ -33,6 +33,11 @@ public class HitStop : MonoBehaviour
     void Update()
     {
         if (!holding) return;
+        if (Time.timeScale == 0f)
+        {
+            resumeAt += Time.unscaledDeltaTime;
+            return;
+        }
 
         float left = resumeAt - Time.unscaledTime;
         if (left <= 0f)

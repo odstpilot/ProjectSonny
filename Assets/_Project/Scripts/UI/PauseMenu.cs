@@ -105,7 +105,8 @@ public class PauseMenu : MonoBehaviour
 
     static bool Blocked()
     {
-        if (Time.timeScale <= 0f) return true;
+        if (Time.timeScale <= 0f || PlayerHealthHandler.AnyDying || DraggedBack.Running || AngelJumpscare.Playing) return true;
+        if (PlayerController.AnyScripted || SonnyFight.HoldsPlayer || FinalFlare.HoldsPlayer) return true;
         if (DialogueBox.Busy || TutorialHud.ScreenCovered || InstallView.Playing || ArrivalCutscene.Playing || ControlRoomCutscene.Playing) return true;
         if (SignalTuner.AnyOpen || DoctrineScreen.AnyOpen || GeneratorScreen.AnyOpen) return true;
         return MapScreen.IsOpen || CraftingScreen.IsOpen || PipLog.IsOpen || TipCard.IsOpen;
@@ -119,7 +120,8 @@ public class PauseMenu : MonoBehaviour
         float now = Time.unscaledTime;
         if (!open)
         {
-            if (!closing && PausePressed() && !blockedLastFrame) Open(now);
+            bool skipping = Input.GetKeyDown(KeyCode.Escape) && SkipPrompt.TakesEscape;
+            if (!closing && PausePressed() && !blockedLastFrame && !skipping) Open(now);
         }
         else Tick(now);
         Animate(now, Time.unscaledDeltaTime);
@@ -153,7 +155,7 @@ public class PauseMenu : MonoBehaviour
         RefreshStatus();
         screen.gameObject.SetActive(true);
         input.Read(now);
-        sfx.PlayOneShot(openClip, 0.5f);
+        sfx.PlayOneShot(openClip, 0.5f * GameSettings.EffectsVolume);
     }
 
     public void Close(float now)
@@ -163,7 +165,7 @@ public class PauseMenu : MonoBehaviour
         closing = true;
         closedAt = now;
         Unfreeze();
-        sfx.PlayOneShot(backClip, 0.4f);
+        sfx.PlayOneShot(backClip, 0.4f * GameSettings.EffectsVolume);
     }
 
     void Unfreeze()
@@ -213,7 +215,7 @@ public class PauseMenu : MonoBehaviour
         selected = index;
         selectedAt = now;
         confirming = false;
-        sfx.PlayOneShot(moveClip, 0.3f);
+        sfx.PlayOneShot(moveClip, 0.3f * GameSettings.EffectsVolume);
     }
 
     void Choose(float now)
@@ -224,10 +226,10 @@ public class PauseMenu : MonoBehaviour
         {
             confirming = true;
             confirmAt = now;
-            sfx.PlayOneShot(backClip, 0.45f);
+            sfx.PlayOneShot(backClip, 0.45f * GameSettings.EffectsVolume);
             return;
         }
-        sfx.PlayOneShot(selectClip, 0.45f);
+        sfx.PlayOneShot(selectClip, 0.45f * GameSettings.EffectsVolume);
         switch (item)
         {
             case Resume:

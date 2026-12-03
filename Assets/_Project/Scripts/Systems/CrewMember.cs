@@ -499,7 +499,7 @@ public class CrewMember : MonoBehaviour
                   "> What did you say?",
                   "Six years, and it said, 'And before that?' like it was checking" },
         new[] { "Sonny? That's what they're calling it?", "Cute name for something that runs a reactor" },
-        new[] { "It rerouted the coolant schedule and mine was fine", "Its is better... damn, I hate that its is better" },
+        new[] { "It rerouted the coolant schedule and mine was fine", "Its schedule's better... damn, I hate that it's better" },
         new[] { "Did the lights flicker for you too, right after?", "Just me then... never mind" },
         new[] { "The chief's in a good mood, first time this quarter", "Whatever you did in there, do it again" },
         new[] { "It asked for the crew manifest, all of it, badges and all",

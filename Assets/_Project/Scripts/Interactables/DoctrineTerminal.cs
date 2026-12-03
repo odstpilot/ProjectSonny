@@ -47,6 +47,7 @@ public class DoctrineTerminal : Terminal
     public event System.Action Alarmed;
 
     public bool IsVerified { get; private set; }
+    [System.NonSerialized] public float trace;
     public float LockoutRemaining => Mathf.Max(0f, lockedUntil - Time.time);
 
     public override bool InUse => DoctrineScreen.Current != null && DoctrineScreen.Current.Terminal == this;

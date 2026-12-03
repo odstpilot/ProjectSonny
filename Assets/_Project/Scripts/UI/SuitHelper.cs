@@ -81,6 +81,8 @@ public class SuitHelper : MonoBehaviour
     private int saidCount;
     private bool running;
     private bool hushed;
+    private string urgent, resume;
+    private float urgentSeconds;
     private bool happy;
     private bool mouthOpen;
     private float blinkTimer = 2f;
@@ -134,6 +136,17 @@ public class SuitHelper : MonoBehaviour
         if (!running) StartCoroutine(Run());
     }
 
+    // cuts in over whatever pip is saying, never lost or garbled
+    public void Interrupt(string line, float seconds)
+    {
+        if (Wear == Condition.Gone || string.IsNullOrWhiteSpace(line)) return;
+        if (!Online) ComeOnline();
+        urgent = line.TrimStart(CutMarker, '~', '!', '^', ' ');
+        urgentSeconds = seconds;
+        StopCoroutineSafe(ref hideRoutine);
+        if (!running) StartCoroutine(Run());
+    }
+
     public IEnumerator Say(params string[] lines)
     {
         Tell(lines);
@@ -175,6 +188,8 @@ public class SuitHelper : MonoBehaviour
         centerGoal = 0f;
         saidCount += queue.Count;
         queue.Clear();
+        if (resume != null) saidCount++;
+        resume = urgent = null;
     }
 
     public IEnumerator Boot(string bootLine = "PIP v2.3  //  BOOTING...")
@@ -187,7 +202,7 @@ public class SuitHelper : MonoBehaviour
         faceImage.enabled = false;
         nameTab.gameObject.SetActive(false);
 
-        for (float t = 0f; t < 0.18f; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 0.18f; t += Dt)
         {
             float p = t / 0.18f;
             portraitFrame.localScale = new Vector3(1f, Mathf.Lerp(0.04f, 1f, p * p), 1f);
@@ -200,7 +215,7 @@ public class SuitHelper : MonoBehaviour
         ShowBubble(true);
         lineLabel.color = GameUI.Dim;
         yield return TypeLine(bootLine, false);
-        for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime) yield return null;
+        for (float t = 0f; t < 0.7f; t += Dt) yield return null;
 
         noise.enabled = false;
         faceImage.enabled = true;
@@ -208,7 +223,7 @@ public class SuitHelper : MonoBehaviour
         lineLabel.color = GameUI.Text;
         happy = true;
         if (voice != null) SoundManager.PlayOneShot(voice, "Pip Chime", fallback: chime);
-        for (float t = 0f; t < 0.2f; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 0.2f; t += Dt)
         {
             flash.color = TitleUI.Fade(PipColor, 0.6f * (1f - t / 0.2f));
             yield return null;
@@ -233,7 +248,7 @@ public class SuitHelper : MonoBehaviour
             yield return GlitchRoutine(0.5f);
             noise.enabled = true;
             faceImage.enabled = false;
-            for (float t = 0f; t < SwitchTime * 2f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < SwitchTime * 2f; t += Dt)
             {
                 float p = t / (SwitchTime * 2f);
                 portraitFrame.localScale = new Vector3(Mathf.Lerp(1f, 0.02f, p * p), Mathf.Lerp(1f, 0.04f, p), 1f);
@@ -274,9 +289,17 @@ public class SuitHelper : MonoBehaviour
     {
         running = true;
         if (!present || portraitFrame.localScale.y < 1f) yield return SwitchOn();
-        while (queue.Count > 0)
+        while (urgent != null || resume != null || queue.Count > 0)
         {
-            string line = queue.Dequeue();
+            if (urgent != null)
+            {
+                yield return Shout();
+                continue;
+            }
+            bool again = resume != null;
+            string line = again ? resume : queue.Dequeue();
+            string whole = line;
+            resume = null;
             bool cut = line[0] == CutMarker;
             if (cut) line = line.Substring(1);
             if (line.StartsWith("~"))
@@ -292,7 +315,7 @@ public class SuitHelper : MonoBehaviour
             if (Wear >= Condition.Failing)
             {
                 happy = false;
-                float roll = key || cut ? 1f : Random.value;
+                float roll = key || cut || again ? 1f : Random.value;
                 if (roll < FailingLost)
                 {
                     ShowBubble(false);
@@ -303,7 +326,7 @@ public class SuitHelper : MonoBehaviour
                 cut |= roll < FailingLost + FailingCut;
             }
             if (cut) line = CutOff(line);
-            Remember(line);
+            if (!again) Remember(line);
             hushed = false;
             keyEdge.enabled = key;
             centerGoal = key ? 1f : 0f;
@@ -312,10 +335,19 @@ public class SuitHelper : MonoBehaviour
             yield return TypeLine(Styled(line), true);
             if (cut) yield return GlitchRoutine(0.5f);
             float hold = HoldBase + lineLabel.textInfo.characterCount * HoldPerLetter;
-            if (key) yield return HoldKeyLine(Mathf.Max(hold * KeyLineHold, KeyLineMinimum));
-            else
-                for (float t = 0f; t < hold; t += Time.unscaledDeltaTime) yield return null;
+            if (key) hold = Mathf.Max(hold * KeyLineHold, KeyLineMinimum);
+            float held = 0f;
+            while (held < hold && urgent == null && !(key && hushed))
+            {
+                if (!key || !Covered) held += Dt;
+                yield return null;
+            }
             keyEdge.enabled = false;
+            if (urgent != null && !hushed && held < hold * 0.5f)
+            {
+                resume = whole;
+                continue;
+            }
             if (queue.Count == 0 || !queue.Peek().TrimStart(CutMarker, '~').StartsWith("!")) centerGoal = 0f;
             saidCount++;
         }
@@ -325,16 +357,28 @@ public class SuitHelper : MonoBehaviour
         hideRoutine = StartCoroutine(HideWhenQuiet());
     }
 
-    IEnumerator HoldKeyLine(float seconds)
+    IEnumerator Shout()
     {
-        for (float t = 0f; t < seconds && !hushed;)
-        {
-            bool covered = Time.timeScale <= 0f || DialogueBox.Busy || GeneratorScreen.AnyOpen || SignalTuner.AnyOpen
-                           || DoctrineScreen.AnyOpen || CraftingScreen.IsOpen || PipLog.IsOpen || TipCard.IsOpen;
-            if (!covered) t += Time.unscaledDeltaTime;
-            yield return null;
-        }
+        string line = Styled(urgent);
+        float seconds = urgentSeconds;
+        urgent = null;
+        hushed = happy = false;
+        noise.enabled = false;
+        faceImage.enabled = true;
+        if (!History.Contains(line)) Remember(line);
+        keyEdge.enabled = true;
+        centered = centerGoal = 1f;
+        if (voice != null) SoundManager.PlayOneShot(voice, "Pip Chime", fallback: chime);
+        ShowBubble(true);
+        yield return TypeLine(line, true, true);
+        for (float t = 0f; t < seconds && urgent == null && !hushed; t += Dt) yield return null;
+        ShowBubble(false);
+        keyEdge.enabled = false;
+        centerGoal = 0f;
     }
+
+    static bool Covered => Time.timeScale <= 0f || DialogueBox.Busy || GeneratorScreen.AnyOpen || SignalTuner.AnyOpen
+                           || DoctrineScreen.AnyOpen || CraftingScreen.IsOpen || PipLog.IsOpen || TipCard.IsOpen;
 
     static string CutOff(string line)
     {
@@ -356,7 +400,7 @@ public class SuitHelper : MonoBehaviour
         if (voice != null && !quiet) SoundManager.PlayOneShot(voice, "Pip Static", fallback: crackle);
         noise.enabled = true;
         faceImage.enabled = false;
-        for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < seconds && urgent == null; t += Dt)
         {
             faceImage.enabled = Random.value < 0.2f;
             yield return null;
@@ -367,13 +411,13 @@ public class SuitHelper : MonoBehaviour
 
     IEnumerator HideWhenQuiet()
     {
-        for (float t = 0f; t < LastLineLinger; t += Time.unscaledDeltaTime) yield return null;
+        for (float t = 0f; t < LastLineLinger; t += Dt) yield return null;
         ShowBubble(false);
-        for (float t = 0f; t < 0.2f; t += Time.unscaledDeltaTime) yield return null;
+        for (float t = 0f; t < 0.2f; t += Dt) yield return null;
 
         if (voice != null) SoundManager.PlayOneShot(voice, "Pip Chirp", pitchScale: 0.6f, fallback: chirp);
         float from = portraitFrame.localScale.y;
-        for (float t = 0f; t < SwitchTime; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < SwitchTime; t += Dt)
         {
             float p = t / SwitchTime;
             portraitFrame.localScale = new Vector3(1f, Mathf.Lerp(from, 0.04f, p * p), 1f);
@@ -392,7 +436,7 @@ public class SuitHelper : MonoBehaviour
         rootGroup.alpha = shown;
         if (voice != null) SoundManager.PlayOneShot(voice, "Pip Chirp", pitchScale: 1.5f, fallback: chirp);
         float from = Mathf.Min(portraitFrame.localScale.y, 0.04f);
-        for (float t = 0f; t < SwitchTime; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < SwitchTime; t += Dt)
         {
             float p = t / SwitchTime;
             portraitFrame.localScale = new Vector3(1f, Mathf.Lerp(from, 1f, 1f - (1f - p) * (1f - p)), 1f);
@@ -403,7 +447,7 @@ public class SuitHelper : MonoBehaviour
         flash.color = Color.clear;
     }
 
-    IEnumerator TypeLine(string text, bool chatter)
+    IEnumerator TypeLine(string text, bool chatter, bool shouting = false)
     {
         lineLabel.text = text;
         lineLabel.maxVisibleCharacters = 0;
@@ -411,8 +455,8 @@ public class SuitHelper : MonoBehaviour
         int total = lineLabel.textInfo.characterCount;
         int shownLetters = 0;
         float mouthTimer = 0f;
-        float stall = !chatter ? 0f : Wear >= Condition.Failing ? FailingStall : Wear >= Condition.Damaged ? DamagedStall : 0f;
-        for (float typed = 0f; shownLetters < total; typed += LettersPerSecond * Time.unscaledDeltaTime)
+        float stall = !chatter || shouting ? 0f : Wear >= Condition.Failing ? FailingStall : Wear >= Condition.Damaged ? DamagedStall : 0f;
+        for (float typed = 0f; shownLetters < total && (shouting || urgent == null); typed += LettersPerSecond * Dt)
         {
             int now = Mathf.Min(total, Mathf.FloorToInt(typed));
             bool stalled = false;
@@ -437,7 +481,7 @@ public class SuitHelper : MonoBehaviour
                 continue;
             }
             lineLabel.maxVisibleCharacters = shownLetters;
-            mouthTimer += Time.unscaledDeltaTime;
+            mouthTimer += Dt;
             if (chatter && mouthTimer > 0.09f)
             {
                 mouthTimer = 0f;
@@ -476,7 +520,7 @@ public class SuitHelper : MonoBehaviour
     void LateUpdate()
     {
         if (bubble == null) return;
-        centered = Mathf.MoveTowards(centered, centerGoal, Time.unscaledDeltaTime / CenterSeconds);
+        centered = Mathf.MoveTowards(centered, centerGoal, Dt / CenterSeconds);
         float k = Mathf.SmoothStep(0f, 1f, centered);
         bubble.anchoredPosition = homeOffset;
         bubble.localScale = Vector3.one * Mathf.Lerp(1f, CenterScale, k);
@@ -503,7 +547,7 @@ public class SuitHelper : MonoBehaviour
     {
         float from = bubbleGroup.alpha;
         const float seconds = 0.2f;
-        for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < seconds; t += Dt)
         {
             float p = Mathf.SmoothStep(0f, 1f, t / seconds);
             bubbleGroup.alpha = Mathf.Lerp(from, to, p);
@@ -521,25 +565,28 @@ public class SuitHelper : MonoBehaviour
         routine = null;
     }
 
+    static float Dt => PauseMenu.IsPaused ? 0f : Time.unscaledDeltaTime;
+
     void Update()
     {
+        if (voice != null) voice.ignoreListenerPause = !PauseMenu.IsPaused;
         SoundManager.DuckTo = Online && running && present ? DuckVolume : 1f;
         if (!Online) return;
 
         float wanted = present && !TutorialHud.ScreenCovered ? 1f : 0f;
-        shown = Mathf.MoveTowards(shown, wanted, Time.unscaledDeltaTime * 6f);
+        shown = Mathf.MoveTowards(shown, wanted, Dt * 6f);
         rootGroup.alpha = shown;
 
         float time = Time.unscaledTime;
         face.anchoredPosition = new Vector2(0f, Mathf.Round(Mathf.Sin(time * 2.6f)) * FacePixel * 0.5f - 4f);
 
-        blinkTimer -= Time.unscaledDeltaTime;
+        blinkTimer -= Dt;
         if (blinkTimer <= 0f)
         {
             blinkLeft = 0.12f;
             blinkTimer = Random.Range(2.2f, 4.5f);
         }
-        blinkLeft -= Time.unscaledDeltaTime;
+        blinkLeft -= Dt;
 
         Eyes eyes = happy ? Eyes.Happy : blinkLeft > 0f ? Eyes.Blink : Eyes.Open;
         Mouth mouth = mouthOpen ? Mouth.Open : happy ? Mouth.Smile : Mouth.Closed;
@@ -549,7 +596,7 @@ public class SuitHelper : MonoBehaviour
         faceImage.sprite = Face(eyes, mouth, bulb);
 
         float flicker = Wear >= Condition.Failing ? 0.5f : Wear >= Condition.Damaged ? 0.2f : 0f;
-        if (present && !noise.enabled && Random.value < flicker * Time.unscaledDeltaTime)
+        if (present && !noise.enabled && Random.value < flicker * Dt)
             StartCoroutine(GlitchRoutine(Random.Range(0.05f, 0.14f), true));
 
         if (noise.enabled) Static();

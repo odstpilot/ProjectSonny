@@ -27,6 +27,7 @@ public class ChapterTwoDirector : MonoBehaviour
     IEnumerator Start()
     {
         if (player == null) player = FindAnyObjectByType<PlayerController>();
+        PinReactor();
         DressStation(gameObject, tvRooms);
         BreakBadge();
         TutorialHud hud = TutorialHud.Get();
@@ -41,10 +42,30 @@ public class ChapterTwoDirector : MonoBehaviour
         }
 
         Inventory.Reset();
-        if (!ArrivingFromChapterOne) yield return hud.TitleCard(titleCard, titleHoldSeconds);
+        bool card = !ArrivingFromChapterOne;
         ArrivingFromChapterOne = false;
-        yield return WakeUp(hud);
+        yield return SkippableScene.Play(WakeUp(hud, card), () => AlreadyUp(hud));
+        player.ClearScriptedInput();
+        hud.SetObjective(objectiveWakeUp);
+        WokeUp?.Invoke();
+        StartCoroutine(ShowLogPrompt(hud));
     }
+
+    // the hallway to the control room is caved in, so this chapter's way there is the reactor core
+    static void PinReactor()
+    {
+        var comms = FindAnyObjectByType<CommsRing>();
+        if (comms == null) return;
+        foreach (StationMap map in FindObjectsByType<StationMap>())
+            if (map.RoomByMarker(ReactorRoom) != null)
+            {
+                comms.afterRoom = ReactorRoom;
+                comms.afterLabel = "Reactor Core";
+                return;
+            }
+    }
+
+    const char ReactorRoom = 'r';
 
     public static void DressStation(GameObject on, string tvRooms)
     {
@@ -205,15 +226,16 @@ public class ChapterTwoDirector : MonoBehaviour
         return null;
     }
 
-    IEnumerator WakeUp(TutorialHud hud)
+    IEnumerator WakeUp(TutorialHud hud, bool card)
     {
+        if (card) yield return hud.TitleCard(titleCard, titleHoldSeconds);
         yield return Wait(0.6f);
         yield return hud.FadeTo(0.55f, 1.2f);
         yield return hud.FadeTo(0.95f, 0.5f);
         yield return Wait(0.4f);
         yield return hud.FadeTo(0.3f, 1f);
         yield return Wait(0.3f);
-        StartCoroutine(hud.FadeTo(0f, 1.2f));
+        SkippableScene.Alongside(hud.FadeTo(0f, 1.2f));
 
         for (float t = 0f; t < 1.1f; t += Time.unscaledDeltaTime)
         {
@@ -225,15 +247,26 @@ public class ChapterTwoDirector : MonoBehaviour
         yield return Wait(0.4f);
         yield return TechnicianVoice.Think(technicianWakeUp);
 
+        SuitHelper pip = PipOn();
+        pip.Glitch(0.6f);
+        yield return pip.Say(PipManager.Lines.wakeUp);
+    }
+
+    static SuitHelper PipOn()
+    {
         bool wasOn = SuitHelper.Exists;
         SuitHelper pip = SuitHelper.Get();
         if (!wasOn) pip.ComeOnline();
-        pip.Glitch(0.6f);
-        yield return pip.Say(PipManager.Lines.wakeUp);
-        player.ClearScriptedInput();
-        hud.SetObjective(objectiveWakeUp);
-        WokeUp?.Invoke();
-        StartCoroutine(ShowLogPrompt(hud));
+        return pip;
+    }
+
+    IEnumerator AlreadyUp(TutorialHud hud)
+    {
+        yield return hud.FadeTo(1f, 0.25f);
+        player.transform.rotation = Quaternion.identity;
+        PipOn();
+        yield return hud.FadeTo(0f, 0.6f);
+        SkippableScene.PutInPipLog(PipManager.Lines.wakeUp);
     }
 
     IEnumerator ShowLogPrompt(TutorialHud hud)

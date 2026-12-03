@@ -79,6 +79,7 @@ public class ChapterOneDirector : MonoBehaviour
     IEnumerator Start()
     {
         SonnyBroadcast.PlaceTVs(tvRooms, false);
+        Music.Play(Music.Track.Station, 3f);
         TutorialHud hud = TutorialHud.Get();
         hud.SetFade(1f);
         if (player != null) player.SetScriptedInput(Vector2.zero, false);
@@ -91,8 +92,7 @@ public class ChapterOneDirector : MonoBehaviour
         if (greeter != null && !greeter.HasGreeted) HoldDoors();
         if (!(skipTitleInEditor && Application.isEditor))
         {
-            yield return hud.TitleCard(titleCard, titleHoldSeconds);
-            if (playArrivalCutscene) yield return ArrivalCutscene.Play();
+            yield return SkippableScene.Play(TitleAndArrival(hud), () => CutToStation(hud));
         }
 
         ScreenFade.Get().PlaySound(entranceSound);
@@ -108,6 +108,18 @@ public class ChapterOneDirector : MonoBehaviour
             greeter.Greeted += OnGreeted;
             greeter.CallOut();
         }
+    }
+
+    IEnumerator TitleAndArrival(TutorialHud hud)
+    {
+        yield return hud.TitleCard(titleCard, titleHoldSeconds);
+        if (playArrivalCutscene) yield return ArrivalCutscene.Play();
+    }
+
+    IEnumerator CutToStation(TutorialHud hud)
+    {
+        hud.SetFade(1f);
+        yield return ArrivalCutscene.Cut();
     }
 
     IEnumerator Resume(TutorialHud hud, SaveGame.Checkpoint checkpoint)
@@ -214,11 +226,15 @@ public class ChapterOneDirector : MonoBehaviour
         yield return pip.StartCoroutine(pip.Boot());
         MapScreen.SetTarget(mapTarget, mapTargetLabel);
         bool opened = false;
-        void Looked() => opened = true;
+        void Looked()
+        {
+            if (!opened) pip.Hush();
+            opened = true;
+        }
         MapScreen.Opened += Looked;
+        SuitFeatures.Unlock(SuitFeatures.Feature.Map);
         yield return pip.Say(PipManager.Lines.hello);
 
-        SuitFeatures.Unlock(SuitFeatures.Feature.Map);
         if (!requireMapLook)
         {
             MapScreen.Opened -= Looked;

@@ -105,6 +105,8 @@ public class TutorialDirector : MonoBehaviour
         [System.NonSerialized] public bool done;
     }
 
+    const float SunOnSonny = 0.6f;
+
     private Transform player;
     private Rigidbody2D playerBody;
     private PlayerController controller;
@@ -123,6 +125,7 @@ public class TutorialDirector : MonoBehaviour
     private Vector2? chaseBreach;
     private bool chaseCollapsed;
     private Coroutine framing;
+    private System.Action clearDaze;
 
     void Start()
     {
@@ -205,14 +208,62 @@ public class TutorialDirector : MonoBehaviour
         SetWeapons(false);
         hud.SetFade(1f);
         if (rumble != null) rumble.Rumble(0.5f, 3f, 0);
+        yield return SkippableScene.Play(CardAndChase(), PastTheChase);
+        SetWeapons(true);
+    }
+
+    IEnumerator CardAndChase()
+    {
         if (openingCard.Length > 0) yield return hud.TitleCard(openingCard, 1.6f);
         yield return TheChase();
-        SetWeapons(true);
+    }
+
+    float ChaseSpeed => controller != null ? controller.moveSpeed * controller.sprintMultiplier : 5f;
+    float CollapseX => collapsePoints.Length > 0 && collapsePoints[0] != null ? collapsePoints[0].position.x : float.MaxValue;
+
+    // skipped: past the rubble, with everything the chase does on the way done
+    IEnumerator PastTheChase()
+    {
+        yield return hud.FadeTo(1f, 0.25f);
+        clearDaze?.Invoke();
+        if (controller != null) controller.SetScriptedInput(Vector2.zero, false);
+
+        if (collapseZone != null)
+        {
+            Vector2 zone = collapseZone.transform.position;
+            if (!Fired(collapseZone)) PutPlayer(new Vector2(zone.x, player.position.y));
+            for (int i = 0; i < 20 && !Fired(collapseZone); i++) yield return new WaitForFixedUpdate();
+            float ranTo = zone.x - 0.5f + ChaseSpeed * 0.35f;
+            PutPlayer(new Vector2(ranTo, player.position.y));
+
+            List<StationLight> behind = LampsBetween(float.NegativeInfinity, CollapseX);
+            for (int i = 0; i < behind.Count; i++)
+                if (zone.x > behind[i].transform.position.x + lightsOutBehind) PutOut(behind[i], i);
+        }
+        Checkpoint(collapseZone);
+        foreach (WallBreach breach in openingBreaches) BlowIn(breach);
+        SkipTheChase();
+
+        Camera cam = Camera.main;
+        if (cam != null && normalView > 0f)
+        {
+            cam.transform.rotation = Quaternion.identity;
+            cam.orthographicSize = normalView;
+            FollowPlayer();
+            if (cam.TryGetComponent(out CameraFallow follow)) follow.SnapToPlayer();
+        }
+        if (controller != null) controller.SetFacingOverride(Vector2.left);
+        yield return hud.Letterbox(false, 0f);
+        yield return new WaitForSeconds(0.2f);
+        yield return hud.FadeTo(0f, 0.6f);
+        if (controller == null) yield break;
+        controller.ClearFacingOverride();
+        controller.ClearScriptedInput();
     }
 
     IEnumerator TheChase()
     {
-        float speed = controller != null ? controller.moveSpeed * controller.sprintMultiplier : 5f;
+        float speed = ChaseSpeed;
         var bodies = new List<Rigidbody2D>();
         foreach (PlaceholderRobot chaser in chasers)
         {
@@ -220,14 +271,14 @@ public class TutorialDirector : MonoBehaviour
             chaser.enabled = false;
             bodies.Add(chaser.GetComponent<Rigidbody2D>());
         }
-        float stopAt = collapsePoints.Length > 0 && collapsePoints[0] != null ? collapsePoints[0].position.x : float.MaxValue;
+        float stopAt = CollapseX;
 
         if (controller != null) controller.SetScriptedInput(Vector2.right, true);
-        StartCoroutine(hud.Letterbox(true, 0.3f));
-        StartCoroutine(hud.FadeTo(0f, 0.8f));
+        SkippableScene.Alongside(hud.Letterbox(true, 0.3f));
+        SkippableScene.Alongside(hud.FadeTo(0f, 0.8f));
         chaseCollapsed = false;
-        Coroutine filming = cinematicChase ? StartCoroutine(ChaseCamera(bodies, stopAt)) : null;
-        StartCoroutine(LightsOutBehind(float.NegativeInfinity, stopAt, () => chaseCollapsed));
+        Coroutine filming = cinematicChase ? SkippableScene.Alongside(ChaseCamera(bodies, stopAt)) : null;
+        SkippableScene.Alongside(LightsOutBehind(float.NegativeInfinity, stopAt, () => chaseCollapsed));
 
         while (!Fired(collapseZone))
         {
@@ -360,20 +411,27 @@ public class TutorialDirector : MonoBehaviour
         FollowPlayer();
     }
 
+    List<StationLight> LampsBetween(float fromX, float toX) => lamps
+        .Where(lamp => lamp != null && lamp.transform.position.x > fromX && lamp.transform.position.x < toX)
+        .OrderBy(lamp => lamp.transform.position.x)
+        .ToList();
+
+    static void PutOut(StationLight lamp, int number)
+    {
+        if (number % 3 == 0) lamp.Break();
+        else lamp.PowerOff();
+    }
+
     IEnumerator LightsOutBehind(float fromX, float toX, System.Func<bool> stop)
     {
-        List<StationLight> behind = lamps
-            .Where(lamp => lamp != null && lamp.transform.position.x > fromX && lamp.transform.position.x < toX)
-            .OrderBy(lamp => lamp.transform.position.x)
-            .ToList();
+        List<StationLight> behind = LampsBetween(fromX, toX);
         int next = 0;
         while (next < behind.Count && !stop())
         {
             StationLight lamp = behind[next];
             if (lamp != null && player.position.x > lamp.transform.position.x + lightsOutBehind)
             {
-                if (next % 3 == 0) lamp.Break();
-                else lamp.PowerOff();
+                PutOut(lamp, next);
                 next++;
                 continue;
             }
@@ -400,6 +458,16 @@ public class TutorialDirector : MonoBehaviour
         AudioClip made = SoundManager.Clip("Ear Ringing") == null ? TutorialSetPieces.Ringing() : null;
         AudioSource ringing = TutorialSetPieces.Speaker(gameObject, "Ear Ringing", made, true);
         ringing.Play();
+        clearDaze = () =>
+        {
+            clearDaze = null;
+            Destroy(smear.sharedProfile);
+            Destroy(smear.gameObject);
+            if (muffle != null) Destroy(muffle);
+            ringing.Stop();
+            if (made != null) Destroy(made);
+            Destroy(ringing);
+        };
 
         for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
@@ -409,13 +477,7 @@ public class TutorialDirector : MonoBehaviour
             ringing.volume = SoundManager.Volume("Ear Ringing") * left;
             yield return null;
         }
-
-        Destroy(smear.sharedProfile);
-        Destroy(smear.gameObject);
-        if (muffle != null) Destroy(muffle);
-        ringing.Stop();
-        if (made != null) Destroy(made);
-        Destroy(ringing);
+        clearDaze();
     }
 
     void SkipTheChase()
@@ -424,6 +486,8 @@ public class TutorialDirector : MonoBehaviour
             if (chaser != null) Destroy(chaser.gameObject);
         foreach (WallBreach breach in openingBreaches)
             if (breach.robot != null) Destroy(breach.robot.gameObject);
+        if (chaseCollapsed) return;
+        chaseCollapsed = true;
         foreach (Transform point in collapsePoints)
             if (point != null) FallingDebris.Drop(point.position, 0f, 0.05f, 1.2f, solid: true);
     }
@@ -470,6 +534,7 @@ public class TutorialDirector : MonoBehaviour
     {
         yield return WaitForZone(fightZone);
         CurrentBeat = "Fight";
+        Music.Play(Music.Track.Fight, 1.5f);
         Checkpoint(fightZone);
         Close(fightExit);
         fighting = true;
@@ -511,13 +576,14 @@ public class TutorialDirector : MonoBehaviour
         if (blaster != null && !Cleared(secondWave))
         {
             int before = shotsFired;
-            hud.ShowPromptWithHint("Shoot", "Hold to charge, let go to fire", "LEFT CLICK");
+            hud.ShowPromptWithHint("Shoot", "Hold to charge, it fires when full", "LEFT CLICK");
             yield return new WaitUntil(() => shotsFired > before || Cleared(secondWave));
             hud.CompletePrompt();
         }
         yield return WaitForCleared(secondWave);
         if (gun != null) gun.Fired -= CountShot;
         fighting = false;
+        Music.Stop(3f);
         FrameView(1f, 1.5f);
         Open(fightExit);
     }
@@ -581,13 +647,26 @@ public class TutorialDirector : MonoBehaviour
             rumble.PlaySound(heartbeatSound, 1f);
         }
 
-        StartCoroutine(hud.Letterbox(true, 0.8f));
-        StartCoroutine(hud.Vignette(0.85f, 2.5f));
+        yield return SkippableScene.Play(SonnyWakes(), StraightToBlack);
+        AudioListener.volume = GameSettings.HeardVolume;
+        LoadNextScene();
+    }
+
+    IEnumerator StraightToBlack()
+    {
+        yield return hud.FadeTo(1f, 0.3f);
+        StationLight.SunBoost = SunOnSonny;
+    }
+
+    IEnumerator SonnyWakes()
+    {
+        SkippableScene.Alongside(hud.Letterbox(true, 0.8f));
+        SkippableScene.Alongside(hud.Vignette(0.85f, 2.5f));
         FrameView(revealView, 2.5f);
         yield return PanCameraTo(sonny != null ? (Vector2)sonny.transform.position + revealFrom : (Vector2)player.position, 2.5f);
 
         if (sonny != null) sonny.Awaken();
-        StartCoroutine(RaiseSun(0.6f, 2.5f));
+        SkippableScene.Alongside(RaiseSun(SunOnSonny, 2.5f));
         SonnyScreen.SetAll(true);
         yield return new WaitForSeconds(holdOnSonny);
         if (rumble != null) rumble.Rumble(1f, 1.5f, 0);
@@ -598,12 +677,11 @@ public class TutorialDirector : MonoBehaviour
         AudioListener.volume = 0f;
         AudioSource tone = TutorialSetPieces.Speaker(gameObject, "Ending Tone",
             SoundManager.Clip("Ending Tone") == null ? TutorialSetPieces.LowTone() : null, false);
-        tone.volume = SoundManager.Volume("Ending Tone");
+        tone.ignoreListenerVolume = true;
+        tone.volume = SoundManager.Volume("Ending Tone") * GameSettings.HeardVolume;
         tone.Play();
         yield return new WaitForSecondsRealtime(holdOnBlack);
         yield return hud.TitleCard(closingCard, 1.5f);
-        AudioListener.volume = GameSettings.MasterVolume;
-        LoadNextScene();
     }
 
     IEnumerator CeilingChase(PlayerTriggerZone until, float seconds)
@@ -886,14 +964,17 @@ public class TutorialDirector : MonoBehaviour
         {
             if (zone == null || zone.HasFired) continue;
             Vector2 point = zone.transform.position;
-            player.position = new Vector3(point.x, point.y, player.position.z);
-            if (playerBody != null)
-            {
-                playerBody.position = point;
-                playerBody.linearVelocity = Vector2.zero;
-            }
+            PutPlayer(point);
             return;
         }
+    }
+
+    void PutPlayer(Vector2 point)
+    {
+        player.position = new Vector3(point.x, point.y, player.position.z);
+        if (playerBody == null) return;
+        playerBody.position = point;
+        playerBody.linearVelocity = Vector2.zero;
     }
 
     void Win(RobotEncounter encounter)

@@ -2,9 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
-using UnityEngine;
-using UnityEngine.Rendering.Universal;
-using System.Collections;
 
 public class LightManager : MonoBehaviour
 {

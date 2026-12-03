@@ -76,6 +76,8 @@ public static class SaveGame
         {
             var checkpoint = JsonUtility.FromJson<Checkpoint>(File.ReadAllText(FilePath));
             if (checkpoint == null || string.IsNullOrEmpty(checkpoint.scene)) return null;
+            checkpoint.finishedObjective = Renamed(checkpoint.finishedObjective);
+            checkpoint.nextObjective = Renamed(checkpoint.nextObjective);
             Last = checkpoint;
             return checkpoint;
         }
@@ -85,6 +87,10 @@ public static class SaveGame
             return null;
         }
     }
+
+    // old saves still name objectives by their old text
+    static string Renamed(string objective) =>
+        objective == "Go upstairs to the maintenance deck" ? "Go upstairs to the upper maintenance deck" : objective;
 
     public static string Continue()
     {

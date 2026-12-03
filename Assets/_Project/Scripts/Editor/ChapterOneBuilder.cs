@@ -717,7 +717,7 @@ public static class ChapterOneBuilder
     }
 
     const string ObjectiveControlRoom = "Get to the control room";
-    const string ObjectiveUpstairs = "Go upstairs to the maintenance deck";
+    const string ObjectiveUpstairs = "Go upstairs to the upper maintenance deck";
     const char HallwayToControlRoom = 'c';
     const char MaintenanceDeck = 'm';
     const char OutsideDeck = 'h';
@@ -1075,8 +1075,11 @@ public static class ChapterOneBuilder
             var away = room.cells.Where(c => FloorOneBuilder.IsKeptClear(map.At(c.x, c.y))).ToList();
             if (workshop != null && floorIndex == 1) away.Add(FeetCell(map, (Vector2)workshop.bench.transform.position - map.Origin));
             List<Vector2Int> lockers = room.cells.Where(c => map.At(c.x, c.y) == 'L').ToList();
+            List<Vector2Int> grates = floor.level.GetComponentsInChildren<VentGrate>(true)
+                .Select(g => CellAt(map, (Vector2)g.transform.position - map.Origin)).ToList();
             var open = room.cells.Where(c => FloorOneBuilder.IsOpenFloor(map.At(c.x, c.y)) && !floor.furniture.Contains(c)
-                && !NearKeptClear(map, c) && !(floorIndex == 0 && lying.Contains(c)) && lockers.All(l => Chebyshev(l, c) > 1)).ToList();
+                && !NearKeptClear(map, c) && !(floorIndex == 0 && lying.Contains(c)) && lockers.All(l => Chebyshev(l, c) > 1)
+                && grates.All(g => Chebyshev(g, c) > 1)).ToList();
             Transform group = TutorialLevelBuilder.Group("Scrap", floor.level);
             int number = 0;
             foreach (Inventory.Material material in parts)
@@ -1948,13 +1951,163 @@ public static class ChapterOneBuilder
         TutorialLevelBuilder.Record(arrival);
     }
 
-    static readonly PlaceholderRobot.BotKind[][] LockdownWaves =
+    const string ObjectiveCrawl = "Crawl to the control room";
+    const string CrawlLayout =
+        "##################\n" +
+        "#.......##########\n" +
+        "#.#####.##3##..d2#\n" +
+        "#.#####.##.##.####\n" +
+        "#..drd..##.##.####\n" +
+        "#.#####.##.##.####\n" +
+        "#.#####.s..d.r####\n" +
+        "#1################\n" +
+        "##################";
+    // its screens and desks only turn up in play, this far to each side
+    const float GrateFromSonny = 12.5f;
+    const int GrateFromDoor = 8;
+
+    // chapter 3: the control room door's buried, and the vents come out past it
+    internal static void PlaceControlRoomCrawl(FloorOneBuilder.BuiltFloor[] floors)
     {
-        new[] { PlaceholderRobot.BotKind.Sweeper, PlaceholderRobot.BotKind.Sweeper },
-        new[] { PlaceholderRobot.BotKind.Sweeper, PlaceholderRobot.BotKind.Arc, PlaceholderRobot.BotKind.Hauler },
-        new[] { PlaceholderRobot.BotKind.Arc, PlaceholderRobot.BotKind.Hauler, PlaceholderRobot.BotKind.Sweeper },
+        FloorOneBuilder.BuiltFloor floor = floors[0];
+        Map map = floor.map;
+        Teleporter door = ControlRoomDoor;
+        Room hall = floor.rooms.FirstOrDefault(r => r.marker == HallwayToControlRoom), control = floor.rooms.FirstOrDefault(r => r.marker == ControlRoom);
+        SonnyBox sonny = floor.level.GetComponentInChildren<SonnyBox>(true);
+        BlockedWay arrival = floor.level.GetComponentsInChildren<BlockedWay>(true).FirstOrDefault(w => w.arriveInRoom == ControlRoom);
+        if (door == null || hall == null || control == null || sonny == null || arrival == null)
+        {
+            Debug.LogWarning("Chapter 3 builder: the control room, its door, or Sonny is missing, so the way in stays the door.");
+            return;
+        }
+
+        var digits = new HashSet<char> { door.name["Door ".Length] };
+        List<Vector2Int> outside = hall.cells.Where(c => digits.Contains(map.At(c.x, c.y))).ToList();
+        List<Vector2Int> inside = control.cells.Where(c => digits.Contains(map.At(c.x, c.y))).ToList();
+        List<Vector2Int> steps = map.Find('<').Concat(map.Find('>')).Where(s => hall.cells.Any(c => Chebyshev(c, s) == 1)).ToList();
+        Vector2 doorAt = Middle(map, outside);
+        Vector2 sonnyAt = sonny.transform.position;
+        Physics2D.SyncTransforms();
+        Vector2Int? hallSpot = GrateSpot(map, floor, hall, outside.Concat(steps), c => -Vector2.Distance(map.Center(c.x, c.y), doorAt));
+        Vector2Int? controlSpot = GrateSpot(map, floor, control, inside, c =>
+        {
+            Vector2 away = map.Center(c.x, c.y) - sonnyAt;
+            return Mathf.Abs(away.x) < GrateFromSonny || inside.Min(d => Chebyshev(d, c)) > GrateFromDoor ? float.MaxValue : away.magnitude + Mathf.Abs(away.y) * 2f;
+        });
+        if (!hallSpot.HasValue || !controlSpot.HasValue)
+        {
+            Debug.LogWarning("Chapter 3 builder: there's no room for a vent grate in the hallway or the control room, so the way in stays the door.");
+            return;
+        }
+
+        Transform root = TutorialLevelBuilder.Group("Control Room Crawl", floor.level);
+        foreach (Teleporter side in floor.level.GetComponentsInChildren<Teleporter>().Where(t => digits.Any(d => t.name.StartsWith($"Door {d} "))))
+        {
+            side.locked = true;
+            side.lockedText = "CAVED IN";
+            TutorialLevelBuilder.Record(side);
+        }
+        Transform rubble = TutorialLevelBuilder.Group("Rubble at the Control Room Door", root);
+        PileAtDoor(map, floor, hall, digits, rubble);
+        PileAtDoor(map, floor, control, digits, rubble);
+        MarkShut(floor, map, outside.Concat(inside));
+
+        var network = new GameObject("Control Room Vents").AddComponent<VentNetwork>();
+        network.transform.SetParent(root);
+        network.layout = CrawlLayout;
+        network.squeezeIntro = new[]
+        {
+            "Another tight one, come on... letters as they pop up, before the bar runs out",
+            "And no scraping... that thing hears everything",
+        };
+        VentPrototypeBuilder.FillEmptySlots(network);
+        TutorialLevelBuilder.Record(network);
+
+        PlayerController player = floor.player.GetComponent<PlayerController>();
+        var crawl = root.gameObject.AddComponent<ControlRoomCrawl>();
+        crawl.player = player;
+        crawl.door = door;
+        crawl.hallGrate = CrawlGrate(map, floor, hall, hallSpot.Value, 1, network);
+        crawl.roomGrate = CrawlGrate(map, floor, control, controlSpot.Value, 2, network);
+
+        BlockedWay shut = NewBlockedWay("Control Room Door Caved In", root, player, map, outside, hall, floor);
+        shut.range = 3.6f;
+        shut.afterObjective = arrival.afterObjective;
+        shut.technicianLines = new[]
+        {
+            "Oh no no no... the ceiling's down, the whole door's buried",
+            "Okay, think... there's a vent grate in the corner, and a vent got me out of storage, so in I go",
+        };
+        shut.objective = ObjectiveCrawl;
+        shut.targetRoom = ControlRoom;
+        shut.targetLabel = "Control Room";
+        shut.stage = ControlRoomCrawl.Stage;
+        shut.setsRespawn = true;
+        Stairway down = floor.stairs.FirstOrDefault(s => s != null && s.arrival != null && hall.cells.Contains(CellAt(map, (Vector2)s.arrival.position - map.Origin)));
+        if (down != null) shut.standAt = down.arrival.position;
+        shut.respawnAt = shut.standAt;
+        TutorialLevelBuilder.Record(shut);
+        crawl.shut = shut;
+
+        arrival.alsoAfter = new[] { ObjectiveCrawl };
+        arrival.technicianLines = new[] { "I'm in... okay, that red light over there, that's Sonny" };
+        arrival.pip = PipManager.Moment.None;
+        TutorialLevelBuilder.Record(arrival);
+        crawl.arrival = arrival;
+        TutorialLevelBuilder.Record(crawl);
+    }
+
+    static Vector2 Middle(Map map, List<Vector2Int> cells) =>
+        cells.Aggregate(Vector2.zero, (sum, c) => sum + map.Center(c.x, c.y)) / Mathf.Max(1, cells.Count);
+
+    static bool NothingSolid(Vector2 at, float reach) => Physics2D.OverlapCircleAll(at, reach).All(c => c.isTrigger);
+
+    static Vector2Int? GrateSpot(Map map, FloorOneBuilder.BuiltFloor floor, Room room, IEnumerable<Vector2Int> clearOf, System.Func<Vector2Int, float> score)
+    {
+        List<Vector2Int> keep = clearOf.ToList();
+        return room.cells.Where(c => FloorOneBuilder.IsOpenFloor(map.At(c.x, c.y)) && !floor.furniture.Contains(c) && !NearKeptClear(map, c)
+                && keep.All(k => Chebyshev(k, c) > 3) && NothingSolid(map.Center(c.x, c.y), 1f))
+            .Select(c => (cell: c, score: score(c))).Where(s => s.score < float.MaxValue)
+            .OrderBy(s => s.score).Select(s => (Vector2Int?)s.cell).FirstOrDefault();
+    }
+
+    static VentGrate CrawlGrate(Map map, FloorOneBuilder.BuiltFloor floor, Room room, Vector2Int cell, int number, VentNetwork network)
+    {
+        VentGrate vent = PlaceVent(map, room, cell, number, network);
+        vent.enabled = true;
+        vent.onTheWay = true;
+        bool Clear(Vector2 offset)
+        {
+            Vector2 at = (Vector2)vent.transform.position + offset;
+            Vector2Int on = CellAt(map, at - map.Origin);
+            return room.cells.Contains(on) && FloorOneBuilder.IsOpenFloor(map.At(on.x, on.y)) && !floor.furniture.Contains(on) && NothingSolid(at, 0.7f);
+        }
+        var ways = new List<Vector2> { vent.exitOffset, Vector2.up * 1.1f, Vector2.right * 1.1f, Vector2.left * 1.1f, Vector2.down * 1.1f };
+        if (ways.Any(Clear)) vent.exitOffset = ways.First(Clear);
+        else Debug.LogWarning($"Chapter 3 builder: {vent.name} in the {room.name} has nowhere clear to climb out to.");
+        TutorialLevelBuilder.Record(vent);
+        return vent;
+    }
+
+    static void MarkShut(FloorOneBuilder.BuiltFloor floor, Map map, IEnumerable<Vector2Int> cells)
+    {
+        StationMap plan = floor.level.GetComponentInChildren<StationMap>(true);
+        if (plan == null) return;
+        foreach (Vector2Int c in cells)
+        {
+            if (!plan.Locate(map.Center(c.x, c.y), out Vector2 at, out _)) continue;
+            int x = Mathf.FloorToInt(at.x), row = Mathf.FloorToInt(at.y);
+            if (plan.MarkAt(x, row) == StationMap.Mark.Door) plan.marks[row * plan.width + x] = (byte)StationMap.Mark.Locked;
+        }
+        TutorialLevelBuilder.Record(plan);
+    }
+
+    static readonly PlaceholderRobot.BotKind[] LockdownBots =
+    {
+        PlaceholderRobot.BotKind.Sweeper, PlaceholderRobot.BotKind.Sweeper, PlaceholderRobot.BotKind.Arc,
+        PlaceholderRobot.BotKind.Hauler, PlaceholderRobot.BotKind.Sweeper,
     };
-    const int ReactorPools = 26;
+    const int ReactorPools = 20;
     const int ReactorVents = 6;
     const int LeakSpacing = 6;
     const int GateFromMiddle = 6;
@@ -1962,6 +2115,13 @@ public static class ChapterOneBuilder
     static readonly Vector2 PoolReach = new Vector2(2.6f, 1.6f);
     const int Shields = 13;
     const int ShieldsBehind = 3;
+    const int ShieldsByWayIn = 2;
+    const int WallToDoors = 9, WallThick = 2, WallFace = 3;
+    const int WayInRows = 6, WayInLength = 12;
+    const int WestGapRows = 4;
+    const int LobbyRows = 8, LobbyPastDoors = 2;
+    const int PoolBehindShield = 4;
+    static readonly string[] ReactorSounds = { "Alarm", "Blast Door", "Debris Impact" };
     const int ShieldSpacing = 6;
     const int ShieldNear = 7, ShieldFar = 19;
     static readonly Vector2 VentReach = new Vector2(1.1f, 0.75f);
@@ -2045,6 +2205,7 @@ public static class ChapterOneBuilder
         }
         else Debug.LogWarning("Chapter 1 builder: there's no narrow way up the reactor's near side to cave in, so the short way to the stairs is open.");
 
+        int wayInEnds = PlaceEntranceWalls(upstairs, room, doors, stairFoot, Walkable, root);
         if (!WayThrough(doors, stairFoot, Walkable))
             Debug.LogWarning("Chapter 1 builder: there's no way from the reactor core's doors round to its stairs. Move something.");
 
@@ -2086,35 +2247,30 @@ public static class ChapterOneBuilder
         lockdown.blastGates = blastGates.ToArray();
         lockdown.spawnGates = spawnGates.ToArray();
         GameObject prefab = TutorialLevelBuilder.LoadPrefab("Characters/PlaceholderRobot");
-        var waves = new List<ReactorLockdown.Wave>();
+        var bots = new List<PlaceholderRobot>();
         int made = 0;
         if (prefab != null)
         {
             Transform waiting = TutorialLevelBuilder.Group("Behind the Gates", lockdown.transform);
-            foreach (PlaceholderRobot.BotKind[] lineUp in LockdownWaves)
+            foreach (PlaceholderRobot.BotKind look in LockdownBots)
             {
-                var bots = new List<PlaceholderRobot>();
-                foreach (PlaceholderRobot.BotKind look in lineUp)
-                {
-                    ReactorGate gate = spawnGates[made % spawnGates.Count];
-                    var robot = (GameObject)PrefabUtility.InstantiatePrefab(prefab, waiting);
-                    robot.name = $"Lockdown {look} {++made}";
-                    robot.transform.position = new Vector3(gate.transform.position.x, gate.transform.position.y, CharacterZ);
-                    var brain = robot.GetComponent<PlaceholderRobot>();
-                    brain.patrolRoute = new Vector2[0];
-                    brain.moveSpeed = 4.2f;
-                    brain.sightRange = 12f;
-                    brain.detectionTime = 0.3f;
-                    brain.smartSenses = true;
-                    brain.eyeGlowRadius = 1.3f;
-                    TurnInto(brain, look);
-                    robot.SetActive(false);
-                    bots.Add(brain);
-                }
-                waves.Add(new ReactorLockdown.Wave { bots = bots.ToArray() });
+                ReactorGate gate = spawnGates[made % spawnGates.Count];
+                var robot = (GameObject)PrefabUtility.InstantiatePrefab(prefab, waiting);
+                robot.name = $"Lockdown {look} {++made}";
+                robot.transform.position = new Vector3(gate.transform.position.x, gate.transform.position.y, CharacterZ);
+                var brain = robot.GetComponent<PlaceholderRobot>();
+                brain.patrolRoute = new Vector2[0];
+                brain.moveSpeed = 4.2f;
+                brain.sightRange = 12f;
+                brain.detectionTime = 0.3f;
+                brain.smartSenses = true;
+                brain.eyeGlowRadius = 1.3f;
+                TurnInto(brain, look);
+                robot.SetActive(false);
+                bots.Add(brain);
             }
         }
-        lockdown.waves = waves.ToArray();
+        lockdown.bots = bots.ToArray();
         Vector2Int shortOf = room.cells.Where(c => Walkable(c) && c.x >= middle.x + rearWidth && c.y < gateRow - 1 && c.y > middle.y - LockdownGateRows - 5)
             .OrderBy(c => c.y).ThenBy(c => c.x).LastOrDefault();
         lockdown.standAt = StandingAt(map, shortOf);
@@ -2131,16 +2287,21 @@ public static class ChapterOneBuilder
         Transform shieldGroup = TutorialLevelBuilder.Group("Lead Shields", root);
         var shieldCells = new List<Vector2Int>();
         var rollOuts = spawnGates.Select(g => CellAt(map, (Vector2)g.transform.position + lockdown.rollOut - map.Origin)).ToList();
-        int shields = 0;
-        foreach (bool behindOnly in new[] { true, false })
+        bool ByWayIn(Vector2Int c) => c.x > wayInEnds + 1 && c.x <= wayInEnds + 7 && c.y > room.maxRow - WayInRows;
+        bool Behind(Vector2Int c) => c.y < middle.y - rearDepth;
+        var shieldPlan = new (int wanted, System.Func<Vector2Int, bool> where)[]
         {
-            int wanted = behindOnly ? ShieldsBehind : Shields - ShieldsBehind;
+            (wayInEnds > 0 ? ShieldsByWayIn : 0, ByWayIn), (ShieldsBehind, Behind), (Shields - ShieldsBehind - ShieldsByWayIn, _ => true),
+        };
+        foreach ((int wanted, System.Func<Vector2Int, bool> where) in shieldPlan)
+        {
+            int shields = 0;
             foreach (Vector2Int c in room.cells.OrderBy(_ => dice.Next()).ToList())
             {
                 if (shields >= wanted) break;
                 Vector2Int v = c - middle;
                 int far = Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y));
-                if (far < ShieldNear || far > ShieldFar || (behindOnly && c.y >= middle.y - rearDepth)) continue;
+                if (far < ShieldNear || far > ShieldFar || !where(c)) continue;
                 if (shieldCells.Any(o => Chebyshev(o, c) < ShieldSpacing)) continue;
                 bool across = Mathf.Abs(v.x) < Mathf.Abs(v.y) * 1.2f;
                 List<Vector2Int> under = across
@@ -2165,9 +2326,7 @@ public static class ChapterOneBuilder
                 shieldCells.Add(c);
                 shields++;
             }
-            if (behindOnly) shields = 0;
         }
-        shields = shieldCells.Count;
 
         Transform leaks = TutorialLevelBuilder.Group("Radiation", root);
         var rollOutCells = spawnGates.Select(g => CellAt(map, (Vector2)g.transform.position + lockdown.rollOut - map.Origin)).ToList();
@@ -2175,7 +2334,8 @@ public static class ChapterOneBuilder
         bool Clear(Vector2Int c) => Walkable(c) && !FloorOneBuilder.IsKeptClear(map.At(c.x, c.y))
             && doors.All(d => Chebyshev(d, c) >= 4) && stairFoot.All(f => Chebyshev(f, c) >= 3) && Chebyshev(backIn, c) >= 3
             && !(c.x >= middle.x + rearWidth - 1 && Mathf.Abs(c.y - gateRow) <= 2) && rollOutCells.All(r => Chebyshev(r, c) >= 3)
-            && leakCells.All(o => Chebyshev(o, c) >= LeakSpacing);
+            && leakCells.All(o => Chebyshev(o, c) >= LeakSpacing)
+            && shieldCells.All(s => Chebyshev(s, c) > PoolBehindShield || (c - middle).sqrMagnitude < (s - middle).sqrMagnitude);
         List<Vector2Int> order = room.cells.OrderBy(_ => dice.Next()).ToList();
         int pools = 0, vents = 0;
         if (rubbleCells.Count > 0)
@@ -2190,7 +2350,7 @@ public static class ChapterOneBuilder
         foreach (Vector2Int c in order)
         {
             if (pools >= ReactorPools) break;
-            if (!Clear(c)) continue;
+            if (!Clear(c) || !Walkable(c + Vector2Int.left * 2) || !Walkable(c + Vector2Int.right * 2)) continue;
             NewLeak(map, c, RadiationLeak.Kind.Pool, PoolReach, leaks, 0f);
             leakCells.Add(c);
             pools++;
@@ -2212,6 +2372,8 @@ public static class ChapterOneBuilder
         ambience.glowRadius = roomRect.size.magnitude * 0.5f + 4f;
         TutorialLevelBuilder.Record(ambience);
 
+        SoundDefaults.Fill(upstairs.level.gameObject.scene, SoundDefaults.Tutorial.Where(s => ReactorSounds.Contains(s.name)).ToArray());
+
         var surge = new GameObject("Reactor Surges").AddComponent<ReactorSurge>();
         surge.transform.SetParent(root);
         surge.core = core;
@@ -2231,8 +2393,83 @@ public static class ChapterOneBuilder
         arrival.transform.position = arrival.respawnAt;
         TutorialLevelBuilder.Record(arrival);
 
-        Debug.Log($"Chapter 1 builder: the reactor core has {rubbleCells.Count} cells of rubble, {made} bots behind its containment gates in " +
-                  $"{waves.Count} waves, {blastGates.Count} blast gate, {shields} lead shields, and {pools} radiation pools and {vents} vents.");
+        Debug.Log($"Chapter 1 builder: the reactor core has {rubbleCells.Count} cells of rubble, {made} bots behind its containment gates, " +
+                  $"{blastGates.Count} blast gate, {shieldCells.Count} lead shields, and {pools} radiation pools and {vents} vents.");
+    }
+
+    // walls round the doors: a lobby with its far side caved in, and a way out of it along the bottom to the reactor. Gives where that comes out
+    static int PlaceEntranceWalls(FloorOneBuilder.BuiltFloor upstairs, Room room, List<Vector2Int> doors, List<Vector2Int> stairFoot,
+        System.Func<Vector2Int, bool> walkable, Transform root)
+    {
+        Map map = upstairs.map;
+        int doorLeft = doors.Min(d => d.x), doorRight = doors.Max(d => d.x), top = doors.Min(d => d.y), bottom = room.maxRow;
+        var rows = new char[map.Height][];
+        for (int row = 0; row < map.Height; row++)
+            rows[row] = Enumerable.Range(0, map.Width).Select(x => map.At(x, row)).ToArray();
+
+        List<Vector2Int> lamps = upstairs.level.GetComponentsInChildren<StationLight>()
+            .Select(l => CellAt(map, (Vector2)l.FixturePoint - map.Origin)).ToList();
+        bool Fits(int x) => Enumerable.Range(x, WallThick).All(column =>
+            lamps.All(l => l.y >= top || l.y < top - WallFace || Mathf.Abs(l.x - column) > 1)
+            && Enumerable.Range(1, WallFace).All(up => map.At(column, top - up) == '=')
+            && Enumerable.Range(top, bottom - top + 1).All(row => walkable(new Vector2Int(column, row)) && !NearKeptClear(map, new Vector2Int(column, row))));
+        int Near(int x) => new[] { 0, 1, -1, 2, -2, 3, -3 }.Select(d => x + d).Where(Fits).DefaultIfEmpty(-1).First();
+
+        int west = Near(doorLeft - WallToDoors - WallThick + 1), east = Near(doorRight + WallToDoors);
+        if (west < 0 || east < 0)
+        {
+            Debug.LogWarning("Chapter 1 builder: there's no clear spot for walls by the reactor core's doors, so it's open floor.");
+            return -1;
+        }
+
+        void Wall(int fromX, int toX, int fromRow, int toRow, bool ends)
+        {
+            for (int x = fromX; x <= toX; x++)
+                for (int row = fromRow; row <= toRow; row++)
+                    rows[row][x] = ends && row > toRow - WallFace ? '=' : ' ';
+        }
+        int faceEnds = bottom - WayInRows, wayInEnds = east + WallThick - 1 + WayInLength - WallThick;
+        Wall(east, east + WallThick - 1, top - WallFace, faceEnds, true);
+        Wall(east, wayInEnds, faceEnds - WallFace - WallThick + 1, faceEnds, true);
+        int gapFrom = top + LobbyRows - WestGapRows;
+        Wall(west, west + WallThick - 1, top - WallFace, gapFrom - 1, true);
+        Wall(west, doorRight + LobbyPastDoors - 1, top + LobbyRows, bottom, false);
+
+        var after = new Map(string.Join("\n", rows.Select(line => new string(line)))) { Origin = map.Origin };
+        List<Vector2Int> walled = room.cells.Where(c => !Map.IsFloor(after.At(c.x, c.y))).ToList();
+        if (walled.Any(c => !walkable(c)))
+        {
+            Debug.LogWarning("Chapter 1 builder: something's standing where the reactor core's walls by the doors would go, so it's open floor.");
+            return -1;
+        }
+        foreach (Vector2Int c in walled) upstairs.furniture.Add(c);
+        if (!WayThrough(doors, stairFoot, walkable))
+        {
+            foreach (Vector2Int c in walled) upstairs.furniture.Remove(c);
+            Debug.LogWarning("Chapter 1 builder: the walls by the reactor core's doors would cut off its stairs, so they're left out.");
+            return -1;
+        }
+        FloorOneBuilder.AddWalls(map, after, room, root);
+
+        Transform rubble = TutorialLevelBuilder.Group("West Side Caved In", root);
+        for (int x = west; x < west + WallThick; x++)
+            for (int row = gapFrom; row < gapFrom + WestGapRows; row++)
+            {
+                PlaceRubble(map, new Vector2Int(x, row), true, rubble);
+                upstairs.furniture.Add(new Vector2Int(x, row));
+            }
+
+        // nothing goes where they can't get to
+        var reached = new HashSet<Vector2Int>(doors);
+        var queue = new Queue<Vector2Int>(doors);
+        while (queue.Count > 0)
+        {
+            Vector2Int c = queue.Dequeue();
+            foreach (Vector2Int step in new[] { Vector2Int.left, Vector2Int.right, Vector2Int.up, Vector2Int.down })
+                if (walkable(c + step) && reached.Add(c + step)) queue.Enqueue(c + step);
+        }
+        foreach (Vector2Int c in room.cells) if (c.x < west && !reached.Contains(c)) upstairs.furniture.Add(c);
+        return wayInEnds;
     }
 
     static bool WayThrough(List<Vector2Int> from, List<Vector2Int> to, System.Func<Vector2Int, bool> walkable)

@@ -54,6 +54,7 @@ public class InventoryHud : MonoBehaviour
     private WeaponHotbar hotbar;
     private PlayerCombat combat;
     private RangedCombat ranged;
+    private MeleeCombat melee;
     private PlayerController player;
     private Canvas canvas;
     private CanvasGroup group, pouchGroup;
@@ -81,6 +82,7 @@ public class InventoryHud : MonoBehaviour
         hotbar = tracked;
         combat = tracked.GetComponent<PlayerCombat>();
         ranged = tracked.GetComponent<RangedCombat>();
+        melee = tracked.GetComponent<MeleeCombat>();
         player = tracked.GetComponent<PlayerController>();
         held = combat != null ? combat.CurrentWeapon : null;
         seen.Clear();
@@ -205,7 +207,8 @@ public class InventoryHud : MonoBehaviour
             slot.rect.anchoredPosition = new Vector2(x, SlotSize * 0.5f);
             x += slot.width + SlotGap;
 
-            float readiness = weapon is RangedWeaponData shooter && ranged != null ? ranged.Readiness(shooter) : 1f;
+            float readiness = weapon is RangedWeaponData shooter && ranged != null ? ranged.Readiness(shooter)
+                : weapon is MeleeWeaponData && melee != null ? melee.Readiness : 1f;
             if (readiness >= 1f && slot.lastReadiness < 1f) slot.flash = 1f;
             slot.lastReadiness = readiness;
             slot.drain.rectTransform.anchorMin = new Vector2(0f, readiness);

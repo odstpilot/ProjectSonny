@@ -171,7 +171,7 @@ public class EmpPulse : MonoBehaviour
 
         var source = new GameObject("[EmpSound]").AddComponent<AudioSource>();
         source.spatialBlend = 0f;
-        source.PlayOneShot(clip, volume);
+        source.PlayOneShot(clip, volume * GameSettings.EffectsVolume);
         Destroy(source.gameObject, clip.length + 0.1f);
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // player caught and dragged back
 public static class DraggedBack
@@ -14,7 +15,14 @@ public static class DraggedBack
     public static bool Running { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetOnPlay() => Running = false;
+    static void ResetOnPlay()
+    {
+        Running = false;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Running = false;
 
     static AudioClip scrape, clank;
 

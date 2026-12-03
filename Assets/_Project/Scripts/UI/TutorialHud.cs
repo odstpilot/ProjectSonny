@@ -24,6 +24,7 @@ public class TutorialHud : MonoBehaviour
     static readonly Color DimTextColor = GameUI.Dim;
     static readonly Color DoneColor = GameUI.Green;
     static readonly Color SpeakerColor = GameUI.Red;
+    static readonly Color SonnyColor = new Color(0.45f, 0.82f, 1f);
     static readonly Color BackdropColor = new Color(0f, 0f, 0f, 0.75f);
 
     static TutorialHud instance;
@@ -223,6 +224,9 @@ public class TutorialHud : MonoBehaviour
         objectiveAccent.rectTransform.sizeDelta = new Vector2(GameUI.PixelSize * (1f + flash * 1.5f) * 2f, -GameUI.PixelSize * 6f);
         Rect area = objective.rect;
         objectiveScanlines.uvRect = new Rect(0f, Time.unscaledTime * 0.15f, 1f, area.height / 6f);
+
+        if (sonnyFade == null && captionGroup.alpha > 0f && captionSpeaker.text == "SONNY" && !SonnyBroadcast.Speaking)
+            sonnyFade = StartCoroutine(SonnyFadeOut(0.5f));
     }
 
     public string Objective => currentObjective ?? "";
@@ -270,7 +274,9 @@ public class TutorialHud : MonoBehaviour
             yield return SonnyBroadcast.Say(line, holdSeconds);
             yield break;
         }
+        StopSonnyFade();
         captionSpeaker.text = speaker.ToUpperInvariant();
+        captionSpeaker.color = SpeakerColor;
         captionLine.text = line;
         captionLine.maxVisibleCharacters = 0;
         if (captionGroup.alpha < 1f) yield return FadeGroup(captionGroup, 1f, 0.2f);
@@ -284,6 +290,40 @@ public class TutorialHud : MonoBehaviour
 
         yield return WaitUnscaled(holdSeconds);
         yield return FadeGroup(captionGroup, 0f, 0.4f);
+    }
+
+    private Coroutine sonnyFade;
+
+    // sonny's words go up in the caption as it says them
+    public void SonnyCaption(string line, int shown, bool hostile)
+    {
+        StopSonnyFade();
+        captionSpeaker.text = "SONNY";
+        captionSpeaker.color = hostile ? SpeakerColor : SonnyColor;
+        captionLine.text = line;
+        captionLine.maxVisibleCharacters = shown;
+        captionGroup.alpha = 1f;
+    }
+
+    public static void EndSonnyCaption(float after)
+    {
+        if (instance == null || instance.captionSpeaker.text != "SONNY") return;
+        instance.StopSonnyFade();
+        if (after <= 0f || !instance.isActiveAndEnabled) instance.captionGroup.alpha = 0f;
+        else instance.sonnyFade = instance.StartCoroutine(instance.SonnyFadeOut(after));
+    }
+
+    void StopSonnyFade()
+    {
+        if (sonnyFade != null) StopCoroutine(sonnyFade);
+        sonnyFade = null;
+    }
+
+    IEnumerator SonnyFadeOut(float after)
+    {
+        yield return WaitUnscaled(after);
+        yield return FadeGroup(captionGroup, 0f, 0.4f);
+        sonnyFade = null;
     }
 
     public void SetFade(float alpha)

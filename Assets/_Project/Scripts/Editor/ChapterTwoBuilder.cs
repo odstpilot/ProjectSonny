@@ -76,8 +76,10 @@ public static class ChapterTwoBuilder
         darkness.rooms = DarkRoomMarkers;
         TutorialLevelBuilder.Record(darkness);
 
+        SoundDefaults.Fill(floor.level.gameObject.scene, SoundDefaults.Haunting);
         if (chapterThree)
         {
+            SoundDefaults.Fill(floor.level.gameObject.scene, SoundDefaults.SonnyFight);
             BlockedWay inside = floors.SelectMany(f => f.level.GetComponentsInChildren<BlockedWay>(true)).FirstOrDefault(w => w.arriveInRoom == ReactorRoom);
             if (inside != null)
             {
@@ -86,9 +88,11 @@ public static class ChapterTwoBuilder
             }
             else Debug.LogWarning("Chapter 3 builder: there's no way into the reactor core, so the technician starts in the storage room.");
 
+            ChapterOneBuilder.PlaceControlRoomCrawl(floors);
             var three = new GameObject("Chapter 3 Director").AddComponent<ChapterThreeDirector>();
             three.transform.SetParent(floor.level);
             three.player = player.GetComponent<PlayerController>();
+            three.botPrefab = TutorialLevelBuilder.LoadPrefab("Characters/PlaceholderRobot");
             TutorialLevelBuilder.Record(three);
             return true;
         }

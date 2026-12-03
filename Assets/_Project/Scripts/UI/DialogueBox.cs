@@ -378,6 +378,18 @@ public class DialogueBox : MonoBehaviour
         StartCoroutine(FoldAway());
     }
 
+    // shut at once, for a skipped scene
+    public static void Shut()
+    {
+        if (!IsOpen) return;
+        instance.StopAllCoroutines();
+        instance.typing = false;
+        instance.SetOpenness(0f);
+        instance.shade.color = new Color(0f, 0f, 0f, 0f);
+        instance.shade.enabled = false;
+        instance.Finish(false);
+    }
+
     IEnumerator FoldAway()
     {
         yield return Switch(false);

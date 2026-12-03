@@ -173,6 +173,11 @@ public class Locker : MonoBehaviour
         state = State.Outside;
     }
 
+    public static void ForceOutPlayer()
+    {
+        if (inUse != null) inUse.ForceOut();
+    }
+
     void ForceOut()
     {
         StopAllCoroutines();

@@ -110,7 +110,7 @@ public partial class TitleScreen
         prompt.characterSpacing = 12f;
         prompt.fontSharedMaterial = TitleUI.GlowMaterial(fontAsset, new Color(0.2f, 0.9f, 1f, 0.45f), 0.8f, 0.3f);
         prompt.alpha = 0f;
-        menu = new TitleMenu(monitor, PromptPosition, root, fontAsset, sfx);
+        menu = new TitleMenu(monitor, PromptPosition, root, fontAsset, sfx, chapterSelect);
 
         BuildOverlays(root);
     }

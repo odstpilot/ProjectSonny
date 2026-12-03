@@ -72,6 +72,8 @@ public class StationProp : MonoBehaviour
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         art.sprite = sprite;
+        if (sprite != null && TryGetComponent(out BoxCollider2D footprint))
+            footprint.size = new Vector2(Mathf.Min(footprint.size.x, sprite.bounds.size.x * 0.8f), footprint.size.y);
         return art;
     }
 

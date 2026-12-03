@@ -121,8 +121,6 @@ public class ControlRoomCutscene : MonoBehaviour
     public static bool Playing { get; private set; }
 
     private readonly List<CrewMember> roomCrew = new List<CrewMember>();
-    private bool afterInstallDone;
-    private Coroutine fadingUp;
 
     void OnDisable()
     {
@@ -165,31 +163,13 @@ public class ControlRoomCutscene : MonoBehaviour
             chief.FaceTowards(player.transform.position);
             chief.Say("Over here, tech!", 1.8f);
         }
-        Vector2 workAt = (Vector2)sonny.transform.position + workSpot;
-        yield return WalkTo(new Vector2(player.transform.position.x, workAt.y), false);
-        yield return WalkTo(workAt);
-        yield return FaceUp();
-
-        if (chief != null && briefing.Length > 0)
-        {
-            chief.FaceTowards(player.transform.position);
-            yield return Talk(chief, briefing);
-            Hold();
-        }
+        yield return SkippableScene.Play(WalkUpAndBriefing(), () => AtTheBox(hud));
+        Hold();
 
         yield return InstallView.Play();
         Hold();
 
-        afterInstallDone = false;
-        Coroutine rest = StartCoroutine(AfterInstall(hud));
-        SkipPrompt.Show();
-        while (!afterInstallDone && !SkipPrompt.Wanted) yield return null;
-        SkipPrompt.Hide();
-        if (!afterInstallDone)
-        {
-            StopCoroutine(rest);
-            yield return SkipAhead(hud);
-        }
+        yield return SkippableScene.Play(AfterInstall(hud), () => SkipAhead(hud));
 
         StartCoroutine(hud.Letterbox(false, 0.8f));
         yield return Wait(0.5f);
@@ -211,6 +191,35 @@ public class ControlRoomCutscene : MonoBehaviour
         yield return TechnicianVoice.Think(technicianAfter);
     }
 
+    Vector2 WorkAt => (Vector2)sonny.transform.position + workSpot;
+
+    IEnumerator WalkUpAndBriefing()
+    {
+        yield return WalkTo(new Vector2(player.transform.position.x, WorkAt.y), false);
+        yield return WalkTo(WorkAt);
+        yield return FaceUp();
+
+        if (chief == null || briefing.Length == 0) yield break;
+        chief.FaceTowards(player.transform.position);
+        yield return Talk(chief, briefing);
+    }
+
+    IEnumerator AtTheBox(TutorialHud hud)
+    {
+        Hold();
+        yield return hud.FadeTo(1f, 0.25f);
+        ScreenFade.Clear();
+        PutPlayer(WorkAt);
+        if (Camera.main != null && Camera.main.TryGetComponent(out CameraFallow follow)) follow.SnapToPlayer();
+        yield return FaceUp();
+        if (chief != null)
+        {
+            chief.FaceTowards(player.transform.position);
+            if (briefing.Length > 0) chief.talkLines = briefing;
+        }
+        yield return hud.FadeTo(0f, 0.3f);
+    }
+
     IEnumerator AfterInstall(TutorialHud hud)
     {
         if (chief != null)
@@ -229,12 +238,12 @@ public class ControlRoomCutscene : MonoBehaviour
 
         yield return hud.TitleCard(timeSkip, timeSkipHoldSeconds);
         yield return Wait(0.4f);
-        fadingUp = StartCoroutine(hud.FadeTo(0f, 1.2f));
+        SkippableScene.Alongside(hud.FadeTo(0f, 1.2f));
         yield return Wait(1.4f);
         yield return InstallView.PlayBoot();
         Hold();
 
-        sonny.PowerOn();
+        SwitchOn();
         foreach (CrewMember crew in roomCrew) crew.FaceTowards(sonny.transform.position);
         if (chief != null) chief.FaceTowards(sonny.transform.position);
         yield return Wait(1f);
@@ -246,16 +255,13 @@ public class ControlRoomCutscene : MonoBehaviour
         yield return Wait(1.4f);
 
         yield return Exchange(hud);
-        afterInstallDone = true;
     }
 
     IEnumerator SkipAhead(TutorialHud hud)
     {
-        if (fadingUp != null) StopCoroutine(fadingUp);
         yield return hud.FadeTo(1f, 0.25f);
         InstallView.Abort();
-        hud.CutAway();
-        sonny.PowerOn();
+        SwitchOn();
         foreach (CrewMember crew in roomCrew) crew.FaceTowards(sonny.transform.position);
         Hold();
         yield return Wait(0.2f);
@@ -265,7 +271,7 @@ public class ControlRoomCutscene : MonoBehaviour
     public void SkipToAfter()
     {
         HasPlayed = true;
-        if (sonny != null) sonny.PowerOn();
+        if (sonny != null) SwitchOn();
         if (chief != null) chief.talkLines = chiefAfter;
         TalkAboutSonny();
     }
@@ -353,6 +359,12 @@ public class ControlRoomCutscene : MonoBehaviour
         }
     }
 
+    void SwitchOn()
+    {
+        sonny.PowerOn();
+        sonny.AddScreens(true);
+    }
+
     void Hold() => player.SetScriptedInput(Vector2.zero, false);
 
     IEnumerator WalkTo(Vector2 spot, bool fadeIfStuck = true)
@@ -377,10 +389,15 @@ public class ControlRoomCutscene : MonoBehaviour
 
         ScreenFade fade = ScreenFade.Get();
         yield return fade.FadeTo(1f, 0.3f);
-        player.transform.position = new Vector3(spot.x, spot.y, player.transform.position.z);
-        if (player.TryGetComponent(out Rigidbody2D body)) body.position = spot;
+        PutPlayer(spot);
         yield return Wait(0.15f);
         yield return fade.FadeTo(0f, 0.3f);
+    }
+
+    void PutPlayer(Vector2 spot)
+    {
+        player.transform.position = new Vector3(spot.x, spot.y, player.transform.position.z);
+        if (player.TryGetComponent(out Rigidbody2D body)) body.position = spot;
     }
 
     IEnumerator FaceUp()

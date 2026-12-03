@@ -86,6 +86,7 @@ public class ObjectiveHighlight : MonoBehaviour
         public Place from, to;
         public Teleporter door;
         public Stairway stair;
+        public VentGrate vent;
     }
 
     static bool PlaceOf(Vector2 at, out Place place)
@@ -131,6 +132,16 @@ public class ObjectiveHighlight : MonoBehaviour
             all.Add(way);
             if (!stair.locked) open.Add(way);
         }
+        VentGrate[] grates = System.Array.FindAll(FindObjectsByType<VentGrate>(), g => g.onTheWay && g.isActiveAndEnabled);
+        foreach (VentGrate vent in grates)
+            foreach (VentGrate other in grates)
+            {
+                if (other == vent || other.Network != vent.Network) continue;
+                if (!PlaceOf(vent.transform.position, out Place from) || !PlaceOf(other.transform.position, out Place to) || from.Equals(to)) continue;
+                var way = new Way { from = from, to = to, vent = vent };
+                all.Add(way);
+                open.Add(way);
+            }
 
         List<Way> route = Search(here, open, Goal);
         return route.Count > 0 ? route : Search(here, all, Goal);
@@ -173,20 +184,35 @@ public class ObjectiveHighlight : MonoBehaviour
         return null;
     }
 
+    public static VentGrate VentOnTheWay(StationMap floor)
+    {
+        foreach (Way way in Route())
+            if (way.vent != null && way.from.floor == floor) return way.vent;
+        return null;
+    }
+
     void PointTheWay()
     {
         var doors = new List<Teleporter>();
         var stairs = new List<Stairway>();
+        VentGrate vent = null;
         List<Way> route = Route();
         if (route.Count > 0)
         {
-            if (route[0].door != null) doors.Add(route[0].door);
-            else stairs.Add(route[0].stair);
+            vent = route[0].vent;
+            if (vent != null && vent.ShutDoor != null)
+            {
+                doors.Add(vent.ShutDoor);
+                vent = null;
+            }
+            else if (route[0].door != null) doors.Add(route[0].door);
+            else if (route[0].stair != null) stairs.Add(route[0].stair);
         }
 
         var key = new System.Text.StringBuilder();
         foreach (Teleporter door in doors) key.Append(door.GetHashCode()).Append(',');
         foreach (Stairway stair in stairs) key.Append(stair.GetHashCode()).Append(';');
+        if (vent != null) key.Append(vent.GetHashCode()).Append('v');
         if (key.ToString() == pointingAt) return;
         Clear();
         pointingAt = key.ToString();
@@ -197,6 +223,7 @@ public class ObjectiveHighlight : MonoBehaviour
             Vector2 middle = trigger != null ? (Vector2)trigger.bounds.center : (Vector2)stair.transform.position;
             Add(middle - Vector2.down * StandOff, Vector2.down);
         }
+        if (vent != null) Add((Vector2)vent.transform.position - Vector2.down * StandOff, Vector2.down);
     }
 
     void Add(Vector2 at, Vector2 toward)

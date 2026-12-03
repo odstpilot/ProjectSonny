@@ -6,7 +6,7 @@ public class StationOccupants : MonoBehaviour
 {
     [Tooltip("How many of the roaming bots stay in a room: its marker then the count, space apart, like 'm1 d2'. Rooms " +
              "not listed keep all of theirs.")]
-    public string keepBots = "h0 k0 m0 d0 g1 r1";
+    public string keepBots = "h0 k0 m2 d0 g1 r1";
     [Tooltip("Where each camera spider starts, by the markers of the rooms: one spider for each.")]
     public string spiderRooms = "km";
     [Tooltip("The rooms they search between them, going through the doors (CameraSpider.roams), and the ones they only " +
@@ -27,9 +27,8 @@ public class StationOccupants : MonoBehaviour
 
         var spared = new HashSet<PlaceholderRobot>();
         foreach (ReactorLockdown lockdown in FindObjectsByType<ReactorLockdown>())
-            foreach (ReactorLockdown.Wave wave in lockdown.waves)
-                foreach (PlaceholderRobot bot in wave.bots)
-                    if (bot != null) spared.Add(bot);
+            foreach (PlaceholderRobot bot in lockdown.bots)
+                if (bot != null) spared.Add(bot);
         foreach (CommsRing ring in FindObjectsByType<CommsRing>())
             foreach (PlaceholderRobot bot in ring.breachBots)
                 if (bot != null) spared.Add(bot);

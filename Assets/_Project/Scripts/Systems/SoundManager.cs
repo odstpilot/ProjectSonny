@@ -360,6 +360,7 @@ public class SoundManager : MonoBehaviour
     }
 
     public static float DuckTo { get; set; } = 1f;
+    public static float Ducked => ducked;
     const float DuckSpeed = 1.5f;
     static float ducked = 1f;
 

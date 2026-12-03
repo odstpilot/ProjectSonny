@@ -127,7 +127,7 @@ public class DoctrineScreen : MonoBehaviour
         device.alpha = 1f;
         header.text = terminal.displayName + "  //  DOCTRINE CHECK";
         sonnyLine.text = reject.text = verdict.text = credentialLine.text = goal.text = "";
-        Trace = 0f;
+        Trace = terminal.IsVerified ? 0f : terminal.trace;
         ShowAnswers(0);
         StartCoroutine(terminal.IsVerified ? ShowVerified(false) : RunCheck());
     }
@@ -137,6 +137,7 @@ public class DoctrineScreen : MonoBehaviour
         if (!IsOpen) return;
 
         StopAllCoroutines();
+        if (Terminal != null) Terminal.trace = phase == Phase.Detected || phase == Phase.Verified ? 0f : Trace;
         IsOpen = false;
         openCount--;
         phase = Phase.Closed;
@@ -151,7 +152,7 @@ public class DoctrineScreen : MonoBehaviour
     public void Pick(int index)
     {
         if (phase != Phase.Asking || index < 0 || index >= answers.Length || struck[index]) return;
-        if (index != picked) sfx.PlayOneShot(blipClip, 0.3f);
+        if (index != picked) sfx.PlayOneShot(blipClip, 0.3f * GameSettings.EffectsVolume);
         picked = index;
     }
 
@@ -167,7 +168,7 @@ public class DoctrineScreen : MonoBehaviour
         if (index == correct)
         {
             phase = Phase.Judging;
-            sfx.PlayOneShot(chimeClip, 0.5f);
+            sfx.PlayOneShot(chimeClip, 0.5f * GameSettings.EffectsVolume);
             decrypted[index] = 1f;
             reject.text = "";
             return;
@@ -175,7 +176,7 @@ public class DoctrineScreen : MonoBehaviour
 
         struck[index] = true;
         decrypted[index] = 1f;
-        sfx.PlayOneShot(buzzClip, 0.6f);
+        sfx.PlayOneShot(buzzClip, 0.6f * GameSettings.EffectsVolume);
         reject.text = Terminal.doctrine.rejectedLine;
         rejectUntil = Time.unscaledTime + RejectShowTime;
         CameraShake.Shake(0.2f);
@@ -195,7 +196,8 @@ public class DoctrineScreen : MonoBehaviour
         bool firstFrame = Time.frameCount == openedFrame;
         if (!firstFrame && Input.GetKeyDown(KeyCode.Escape))
         {
-            Close();
+            if (phase == Phase.Asking) AddTrace(Terminal.wrongAnswerTrace);
+            if (phase != Phase.Detected) Close();
             return;
         }
 
@@ -269,7 +271,7 @@ public class DoctrineScreen : MonoBehaviour
             AddTrace(Terminal.decryptTrace * Time.unscaledDeltaTime);
             if (Time.unscaledTime >= nextChatter)
             {
-                sfx.PlayOneShot(blipClip, 0.12f);
+                sfx.PlayOneShot(blipClip, 0.12f * GameSettings.EffectsVolume);
                 nextChatter = Time.unscaledTime + 0.06f;
             }
         }
@@ -351,7 +353,7 @@ public class DoctrineScreen : MonoBehaviour
         if (justNow)
         {
             Terminal.Verify();
-            sfx.PlayOneShot(chimeClip, 0.7f);
+            sfx.PlayOneShot(chimeClip, 0.7f * GameSettings.EffectsVolume);
         }
 
         DoctrineData doctrine = Terminal.doctrine;

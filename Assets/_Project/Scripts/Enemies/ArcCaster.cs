@@ -165,7 +165,7 @@ public class ArcCaster : MonoBehaviour
 
     void HurtPlayerIfStruck()
     {
-        if (player == null || playerHealth == null || playerHealth.IsDead) return;
+        if (player == null || playerHealth == null || playerHealth.IsDead || Locker.IsPlayerHidden) return;
         Vector2 feet = (Vector2)player.position - new Vector2(0f, DepthSort.FeetToCenter);
         foreach (var mark in marks)
         {

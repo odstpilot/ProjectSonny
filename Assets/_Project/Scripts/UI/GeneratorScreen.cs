@@ -126,6 +126,11 @@ public class GeneratorScreen : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
+                if ((phase == Phase.Arming || phase == Phase.Sweeping) && Generator.CoilsLit > 0)
+                {
+                    Generator.Backfire();
+                    sfx.PlayOneShot(bangClip, GameSettings.EffectsVolume);
+                }
                 Close();
                 return;
             }
@@ -144,7 +149,7 @@ public class GeneratorScreen : MonoBehaviour
         needleRect.anchoredPosition = new Vector2((needle - 0.5f) * GaugeWidth, 0f);
         float lit = Generator.CoilsLit / (float)Mathf.Max(1, Generator.coils);
         hum.pitch = Mathf.Lerp(0.55f, 1.25f, lit) + (phase == Phase.Sweeping ? Mathf.Sin(Time.time * 20f) * 0.01f : 0f);
-        hum.volume = Mathf.Lerp(0.12f, 0.3f, lit);
+        hum.volume = Mathf.Lerp(0.12f, 0.3f, lit) * GameSettings.EffectsVolume;
         panel.anchoredPosition = Time.time < shakeUntil ? Random.insideUnitCircle * 10f : Vector2.zero;
         UpdateCoils();
     }
@@ -156,7 +161,7 @@ public class GeneratorScreen : MonoBehaviour
         {
             needle = Mathf.Clamp01(needle);
             needleDirection = -needleDirection;
-            sfx.PlayOneShot(tickClip, 0.5f);
+            sfx.PlayOneShot(tickClip, 0.5f * GameSettings.EffectsVolume);
         }
     }
 
@@ -177,7 +182,7 @@ public class GeneratorScreen : MonoBehaviour
     void Synced()
     {
         Generator.CoilsLit++;
-        sfx.PlayOneShot(engageClip, 0.8f);
+        sfx.PlayOneShot(engageClip, 0.8f * GameSettings.EffectsVolume);
         if (Generator.CoilsLit >= Generator.coils) StartCoroutine(Ignition());
         else
         {
@@ -190,7 +195,7 @@ public class GeneratorScreen : MonoBehaviour
     {
         phase = Phase.Result;
         Generator.Backfire();
-        sfx.PlayOneShot(bangClip, 1f);
+        sfx.PlayOneShot(bangClip, GameSettings.EffectsVolume);
         shakeUntil = Time.time + 0.35f;
         ShowResult("BACKFIRE", GameUI.Red);
         status.text = "OUT OF SYNC";
@@ -201,7 +206,7 @@ public class GeneratorScreen : MonoBehaviour
     IEnumerator Ignition()
     {
         phase = Phase.Result;
-        sfx.PlayOneShot(ignitionClip, 0.9f);
+        sfx.PlayOneShot(ignitionClip, 0.9f * GameSettings.EffectsVolume);
         ShowResult("IGNITION", CoilRunning);
         status.text = "ALL COILS UP";
         for (float t = 0f; t < IgnitionHold; t += Time.deltaTime)

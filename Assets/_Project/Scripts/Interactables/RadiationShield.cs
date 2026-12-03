@@ -20,7 +20,10 @@ public class RadiationShield : MonoBehaviour
     public int cells = 3;
     public bool across = true;
 
-    private SpriteRenderer lamp;
+    [Tooltip("How far behind it the floor lights up as safe while the core's about to surge.")]
+    public float safeReach = 3f;
+
+    private SpriteRenderer lamp, safe;
     private Light2D lampLight;
 
     void Awake()
@@ -60,12 +63,68 @@ public class RadiationShield : MonoBehaviour
         lampLight.shadowsEnabled = false;
     }
 
+    void Start()
+    {
+        var core = FindAnyObjectByType<ReactorCore>();
+        if (core != null) MarkSafe(core.transform.position);
+    }
+
+    // the floor in its shadow from the core
+    void MarkSafe(Vector2 core)
+    {
+        Bounds box = GetComponent<BoxCollider2D>().bounds;
+        Vector2 toBox = (Vector2)box.center - core;
+        Vector2 a = default, b = default;
+        float most = float.MinValue, least = float.MaxValue;
+        foreach (Vector2 corner in new[] { (Vector2)box.min, (Vector2)box.max, new Vector2(box.min.x, box.max.y), new Vector2(box.max.x, box.min.y) })
+        {
+            float angle = Vector2.SignedAngle(toBox, corner - core);
+            if (angle > most) { most = angle; a = corner; }
+            if (angle < least) { least = angle; b = corner; }
+        }
+        Vector2 farA = a + (a - core).normalized * safeReach, farB = b + (b - core).normalized * safeReach;
+        Vector2[] shape = { a, farA, farB, b };
+        Vector2 min = Vector2.Min(Vector2.Min(a, b), Vector2.Min(farA, farB)), max = Vector2.Max(Vector2.Max(a, b), Vector2.Max(farA, farB));
+
+        int wide = Mathf.CeilToInt((max.x - min.x) * 16f) + 1, high = Mathf.CeilToInt((max.y - min.y) * 16f) + 1;
+        bool Inside(float x, float y)
+        {
+            Vector2 p = min + new Vector2(x + 0.5f, y + 0.5f) / 16f;
+            bool positive = false, negative = false;
+            for (int i = 0; i < shape.Length; i++)
+            {
+                Vector2 side = shape[(i + 1) % shape.Length] - shape[i], to = p - shape[i];
+                float cross = side.x * to.y - side.y * to.x;
+                positive |= cross > 0f;
+                negative |= cross < 0f;
+            }
+            return !(positive && negative);
+        }
+        safe = new GameObject("Safe Floor").AddComponent<SpriteRenderer>();
+        safe.transform.SetParent(transform, false);
+        safe.transform.position = new Vector3(min.x, min.y, 0f);
+        safe.sprite = PixelArt.ToSprite(PixelArt.MakeTexture(wide, high, (x, y) =>
+        {
+            if (!Inside(x, y)) return default;
+            bool rim = !Inside(x - 1, y) || !Inside(x + 1, y) || !Inside(x, y - 1) || !Inside(x, y + 1);
+            return new Color32(255, 255, 255, (byte)(rim ? 255 : (x + y) % 10 < 5 ? 130 : 60));
+        }), 16f, Vector2.zero);
+        safe.sortingLayerName = "FloorObject";
+        safe.sortingOrder = 10;
+        if (CombatSprites.EffectMaterial != null) safe.sharedMaterial = CombatSprites.EffectMaterial;
+        safe.enabled = false;
+    }
+
     void Update()
     {
-        float warning = ReactorSurge.Warning;
-        float pulse = warning > 0f ? 0.5f + 0.5f * Mathf.Sin(Time.time * 14f) : 0f;
+        bool warning = ReactorSurge.Warning > 0f;
+        float pulse = warning ? 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(7f, 16f, ReactorSurge.Warning)) : 0f;
         lamp.color = Color.Lerp(new Color(0.25f, 0.6f, 0.3f), new Color(0.6f, 1f, 0.6f), pulse);
-        lampLight.intensity = 0.15f + 1.4f * pulse * warning;
+        lampLight.pointLightOuterRadius = warning ? 4f : 2.4f;
+        lampLight.intensity = warning ? 0.9f + 1.1f * pulse : 0.15f;
+        if (safe == null) return;
+        safe.enabled = warning;
+        safe.color = new Color(0.35f, 1f, 0.5f, 0.55f + 0.4f * pulse);
     }
 
     static Texture2D Draw(int pw, int pd)

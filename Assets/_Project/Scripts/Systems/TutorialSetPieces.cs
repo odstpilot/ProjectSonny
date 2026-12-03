@@ -53,7 +53,6 @@ public static class TutorialSetPieces
         SoundManager.Setup(source, soundName, fallback);
         source.loop = loop;
         source.playOnAwake = false;
-        source.ignoreListenerVolume = true;
         return source;
     }
 

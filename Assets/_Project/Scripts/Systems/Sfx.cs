@@ -122,6 +122,24 @@ public static class Sfx
                 wave = t => (Lowpass(0.25f) * 1.6f * Mathf.Exp(-t * 4f) + Sine(70f - 35f * t, t) * Mathf.Exp(-t * 5f) * 0.9f
                     + (Noise() * 0.5f * (Noise() > 0.97f ? 1f : 0f)) * Mathf.Exp(-t * 2.5f)) * Attack(t, 0.003f);
                 break;
+            case "Comms Static":
+                seconds = 3f;
+                wave = t => (Lowpass(0.7f) * 0.5f + Noise() * 0.15f) * (0.7f + 0.3f * Mathf.Sin(t * 2f * Mathf.PI / 1.5f)) * (Noise() > 0.995f ? 3f : 1f);
+                break;
+            case "Shield Ping":
+                seconds = 0.5f;
+                wave = t => (Sine(1760f, t) * 0.4f + Sine(2637f, t) * 0.3f + Sine(3520f, t) * 0.12f + Noise() * Mathf.Exp(-t * 200f) * 0.4f)
+                    * Mathf.Exp(-t * 9f) * Attack(t, 0.002f);
+                break;
+            case "Sonny Laser Charge":
+                seconds = 1.1f;
+                wave = t => (Sine(300f + 1400f * t * t, t) * 0.3f + Square(60f + 80f * t, t) * 0.12f) * Attack(t, 0.05f) * (0.5f + 0.5f * t);
+                break;
+            case "Sonny Laser":
+                seconds = 1.5f;
+                wave = t => (Square(110f, t) * 0.18f + Sine(880f + 40f * Mathf.Sin(t * 30f), t) * 0.25f + Lowpass(0.5f) * 0.4f)
+                    * Attack(t, 0.01f) * (1f - Mathf.Clamp01((t - 1.3f) / 0.2f));
+                break;
             case "Projectile Impact":
                 seconds = 0.15f;
                 wave = t => (Sine(1400f, t) * 0.3f + Noise() * 0.5f) * Mathf.Exp(-t * 40f);

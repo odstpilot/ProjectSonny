@@ -25,6 +25,11 @@ public class PlayerCombat : MonoBehaviour
     private MeleeCombat melee;
     private RangedCombat ranged;
     private bool hasEquipped;
+    private SpriteRenderer barBack, barFill;
+    private float barShown;
+
+    public MeleeCombat Melee => melee;
+    public RangedCombat Ranged => ranged;
 
     void Awake()
     {
@@ -60,6 +65,59 @@ public class PlayerCombat : MonoBehaviour
     public void Unequip()
     {
         Equip(null);
+    }
+
+    // how long till the swing or the emp is ready again, as a little bar under the player's feet
+    public float Readiness => CurrentWeapon is MeleeWeaponData ? melee.Readiness
+        : CurrentWeapon is EmpWeaponData emp ? ranged.Readiness(emp) : 1f;
+
+    void LateUpdate()
+    {
+        const float Width = 0.7f, Height = 0.07f;
+        if (barBack == null)
+        {
+            barBack = BarPart("Cooldown", Color.black, 30);
+            barFill = BarPart("Cooldown Fill", Color.white, 31);
+        }
+        float ready = Readiness;
+        bool hidden = !Controller.enabled || Locker.IsPlayerHidden || VentNetwork.IsPlayerInside;
+        barShown = ready < 1f && !hidden ? 1f : Mathf.MoveTowards(barShown, 0f, Time.deltaTime * 3f);
+        bool on = barShown > 0.01f && !hidden;
+        barBack.enabled = barFill.enabled = on;
+        if (!on) return;
+
+        Vector3 under = transform.position - new Vector3(0f, DepthSort.FeetToCenter + 0.2f, 0f);
+        barBack.transform.position = under;
+        barBack.transform.localScale = new Vector3(Width + 0.04f, Height + 0.04f, 1f);
+        barFill.transform.position = under + new Vector3(-Width * 0.5f * (1f - ready), 0f, 0f);
+        barFill.transform.localScale = new Vector3(Width * ready, Height, 1f);
+        Color tint = ready >= 1f ? new Color(0.55f, 1f, 0.6f) : CurrentWeapon is EmpWeaponData ? new Color(0.45f, 0.82f, 1f) : new Color(1f, 0.75f, 0.35f);
+        barFill.color = new Color(tint.r, tint.g, tint.b, barShown);
+        barBack.color = new Color(0f, 0f, 0f, 0.6f * barShown);
+    }
+
+    SpriteRenderer BarPart(string partName, Color color, int order)
+    {
+        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        part.sprite = CombatSprites.Square;
+        part.color = color;
+        part.sortingLayerName = "Top";
+        part.sortingOrder = order;
+        part.enabled = false;
+        return part;
+    }
+
+    void OnDisable()
+    {
+        if (barBack != null) barBack.enabled = false;
+        if (barFill != null) barFill.enabled = false;
+        barShown = 0f;
+    }
+
+    void OnDestroy()
+    {
+        if (barBack != null) Destroy(barBack.gameObject);
+        if (barFill != null) Destroy(barFill.gameObject);
     }
 
     void Initialize()

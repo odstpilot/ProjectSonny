@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.AI;
-
 [RequireComponent(typeof(NavMeshAgent))]
 public class Warden : MonoBehaviour
 {

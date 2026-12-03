@@ -26,6 +26,14 @@ public abstract class WeaponData : ScriptableObject
 
     [Header("Damage")]
     public float damage = 3f;
+
+    // what it does to a bot, for the inventory and the workbench
+    public string DamageText => this switch
+    {
+        EmpWeaponData emp => $"NO DAMAGE  /  SHORTS BOTS {emp.robotShortSeconds:0.#}S",
+        MeleeWeaponData melee => $"{damage:0.#} DAMAGE  /  {damage * melee.chargedDamageMultiplier:0.#} CHARGED",
+        _ => $"{damage:0.#} DAMAGE",
+    };
     [Tooltip("How far a hit pushes the target, in world units.")]
     public float knockback = 0.3f;
 

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// gun you hold to charge, then let go to fire
+// gun you hold to charge, it fires when full
 [CreateAssetMenu(menuName = "Sonny/Weapons/Blaster", fileName = "NewBlaster")]
 public class BlasterWeaponData : RangedWeaponData
 {

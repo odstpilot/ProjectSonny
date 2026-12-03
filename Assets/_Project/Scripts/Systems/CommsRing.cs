@@ -218,7 +218,7 @@ public class CommsRing : MonoBehaviour
     static readonly TipCard.Row[] AngelTips =
     {
         new TipCard.Row(TipCard.Picture.Eye, "You won't see it coming",
-            "Something hunts the comms ring. It makes no light, but now and then its lights flash. Listen: your heartbeat pounds louder and faster the closer it gets."),
+            "Something hunts the comms ring. It keeps to the dark, but now and then its lights flash. Listen: your heartbeat pounds louder and faster the closer it gets."),
         new TipCard.Row(TipCard.Picture.Ring, "It notices you like the bots do",
             "Only from much further: it sees nearly all the way round and hears footsteps a long way off. Crouching barely helps. Out of sight long enough, it gives up."),
         new TipCard.Row("EMP", "One pulse shuts it down for ten seconds. Use them to get away.", "LEFT CLICK"),

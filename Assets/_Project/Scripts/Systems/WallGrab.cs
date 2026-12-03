@@ -27,6 +27,8 @@ public class WallGrab : MonoBehaviour
     public static bool Holding { get; private set; }
 
     private bool sprung;
+    private BlockedWay way;
+    private bool lookedForWay;
 
     void OnDisable()
     {
@@ -39,15 +41,28 @@ public class WallGrab : MonoBehaviour
     {
         if (sprung || player == null || robot == null) return;
         if (Time.timeScale <= 0f || DialogueBox.Busy || TutorialHud.ScreenCovered || VentNetwork.IsPlayerInside) return;
-        if (!string.IsNullOrEmpty(afterObjective) && TutorialHud.Get().Objective != afterObjective) return;
+        if (!string.IsNullOrEmpty(afterObjective) && TutorialHud.Get().Objective != afterObjective && !WayReached()) return;
         if (Vector2.Distance(player.transform.position, triggerAt) > triggerRange) return;
         sprung = true;
         StartCoroutine(Grab());
     }
 
+    // the way that sets afterObjective: once it's found, rushing ahead of pip's lines can't skip this
+    bool WayReached()
+    {
+        if (!lookedForWay)
+        {
+            lookedForWay = true;
+            foreach (BlockedWay candidate in FindObjectsByType<BlockedWay>())
+                if (candidate.objective == afterObjective) way = candidate;
+        }
+        return way != null && way.Reached;
+    }
+
     IEnumerator Grab()
     {
         Holding = true;
+        if (SuitHelper.Exists) SuitHelper.Get().Hush();
         Transform target = player.transform;
         if (breachPoint != null) TutorialSetPieces.BlowInWall(breachPoint.position);
         robot.gameObject.SetActive(true);
@@ -81,6 +96,7 @@ public class WallGrab : MonoBehaviour
         float lastPress = Time.time;
         while (presses < breakFreePresses)
         {
+            if (Gone()) break;
             Vector2 onto = (Vector2)target.position + new Vector2(-0.35f, 0.25f);
             Move(onto + Random.insideUnitCircle * (0.03f + 0.02f * presses));
             player.SetScriptedInput(Vector2.zero, false);
@@ -110,6 +126,21 @@ public class WallGrab : MonoBehaviour
         }
         MashPrompt.Hide();
         CameraZoom.Release(this);
+        if (target.TryGetComponent(out Health playerHealth) && playerHealth.IsDead)
+        {
+            Holding = false;
+            player.ClearScriptedInput();
+            if (!Gone()) robot.gameObject.SetActive(false);
+            yield break;
+        }
+        if (Gone())
+        {
+            player.ClearScriptedInput();
+            Holding = false;
+            yield return TechnicianVoice.Think(technicianFree);
+            if (SuitHelper.Exists && PipManager.Lines.wallGrabFree.Length > 0) SuitHelper.Get().Tell(PipManager.Lines.wallGrabFree);
+            yield break;
+        }
 
         Sfx.Play("Break Free");
         CameraZoom.Punch(0.12f);
@@ -133,8 +164,12 @@ public class WallGrab : MonoBehaviour
         if (SuitHelper.Exists && PipManager.Lines.wallGrabFree.Length > 0) SuitHelper.Get().Tell(PipManager.Lines.wallGrabFree);
     }
 
+    // smashed it while it had hold: that's breaking free too
+    bool Gone() => robot == null || robot.IsDead || !robot.gameObject.activeInHierarchy;
+
     void Move(Vector2 at)
     {
+        if (robot == null) return;
         if (robot.TryGetComponent(out Rigidbody2D body)) body.MovePosition(at);
         else robot.transform.position = at;
     }

@@ -64,6 +64,9 @@ public class CameraSpider : MonoBehaviour
 
     [Header("Catching")]
     public float catchRadius = 0.6f;
+    [Tooltip("Its eyes fill the screen when it gets them (AngelJumpscare).")]
+    public bool jumpscare = true;
+    [SoundName] public string jumpscareSound = "Wall Grab";
     [Tooltip("What catching them does. More than they've got: it's the end of them.")]
     public float catchDamage = 99f;
     [Tooltip("Seconds out of its sight before it stops coming for them and goes to where it last saw them.")]
@@ -164,7 +167,7 @@ public class CameraSpider : MonoBehaviour
 
     string Allowed => roams + passesThrough;
 
-    static Sprite pixel, bodySprite, housingSprite;
+    static Sprite pixel, bodySprite, housingSprite, faceSprite;
     static AudioClip[] taps;
     static AudioClip crawl, servo, screech;
 
@@ -739,6 +742,12 @@ public class CameraSpider : MonoBehaviour
         Vector2 to = at - (Vector2)transform.position;
         if (to.magnitude > catchRadius) return;
         catchCooldownUntil = Time.time + 1.5f;
+        if (jumpscare)
+        {
+            if (faceSprite == null) faceSprite = FaceSprite();
+            AngelJumpscare.Play(faceSprite);
+            Sfx.Play(jumpscareSound, 1f, 0.7f);
+        }
         IDamageable victim = Damageable.FromCollider(playerCollider);
         if (victim != null) victim.TakeDamage(new DamageInfo(catchDamage, to.sqrMagnitude > 0.0001f ? to.normalized : Vector2.up, 0f, gameObject, at));
         CameraShake.Shake(0.8f);
@@ -1150,6 +1159,67 @@ public class CameraSpider : MonoBehaviour
         });
         texture.filterMode = FilterMode.Point;
         return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.55f), Pixels);
+    }
+
+    // right up close: shell, legs and a cluster of red lenses
+    static Sprite FaceSprite()
+    {
+        const int w = 64, h = 48;
+        var shell = new Color32(58, 64, 74, 255);
+        var shine = new Color32(96, 104, 116, 255);
+        var seam = new Color32(30, 33, 40, 255);
+        var leg = new Color32(20, 22, 27, 255);
+        var ring = new Color32(14, 15, 18, 255);
+        var glass = new Color32(36, 44, 52, 255);
+        var red = new Color32(255, 40, 28, 255);
+        var hot = new Color32(255, 210, 190, 255);
+        var center = new Vector2(32f, 22f);
+        var lenses = new List<Vector3> { new Vector3(32f, 23f, 7.5f) };
+        for (int i = 0; i < 7; i++)
+        {
+            float a = (i * 360f / 7f + 90f) * Mathf.Deg2Rad;
+            lenses.Add(new Vector3(32f + Mathf.Cos(a) * 15f, 23f + Mathf.Sin(a) * 11f, i % 2 == 0 ? 4f : 3.2f));
+        }
+        Texture2D texture = PixelArt.MakeTexture(w, h, (x, y) =>
+        {
+            var at = new Vector2(x + 0.5f, y + 0.5f);
+            foreach (Vector3 lens in lenses)
+            {
+                float d = Vector2.Distance(at, lens);
+                if (d > lens.z + 1f) continue;
+                if (d > lens.z - 0.2f) return ring;
+                Vector2 off = at - (Vector2)lens;
+                if (off.x < -lens.z * 0.3f && off.y > lens.z * 0.3f && d < lens.z * 0.75f && d > lens.z * 0.35f) return hot;
+                if (d < lens.z * 0.28f) return hot;
+                if (d < lens.z * 0.62f) return red;
+                return glass;
+            }
+            Vector2 from = at - center;
+            float dx = from.x / 25f, dy = from.y / 19f;
+            float r = dx * dx + dy * dy;
+            if (r <= 1f)
+            {
+                if (Mathf.Abs(Mathf.Sqrt(r) - 0.93f) < 0.04f) return seam;
+                return dx - dy < -0.6f ? shine : shell;
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i * 60f + 30f) * Mathf.Deg2Rad;
+                Vector2 knee = center + new Vector2(Mathf.Cos(a) * 30f, Mathf.Sin(a) * 26f + 8f);
+                Vector2 foot = center + new Vector2(Mathf.Cos(a) * 40f, Mathf.Sin(a) * 20f - 14f);
+                if (NearLine(at, center, knee, 1.6f) || NearLine(at, knee, foot, 1.2f)) return leg;
+            }
+            return default;
+        });
+        texture.filterMode = FilterMode.Point;
+        return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), Pixels);
+    }
+
+    static bool NearLine(Vector2 point, Vector2 a, Vector2 b, float width)
+    {
+        Vector2 ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(point - a, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
+        return Vector2.Distance(point, a + ab * t) <= width;
     }
 
     static Sprite HousingSprite()

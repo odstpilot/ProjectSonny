@@ -713,7 +713,7 @@ public class TitleSettings
         return button;
     }
 
-    static float KeyCap(Transform parent, TMP_FontAsset font, string text, float edge, float y, bool fromRight)
+    internal static float KeyCap(Transform parent, TMP_FontAsset font, string text, float edge, float y, bool fromRight)
     {
         TextMeshProUGUI label = TitleUI.Label("Key " + text, parent, font, 28f, Bright, Vector2.zero, new Vector2(300f, 44f));
         label.text = text;
@@ -726,7 +726,7 @@ public class TitleSettings
         return fromRight ? edge - width : edge + width;
     }
 
-    static float ArrowCap(Transform parent, float left, float y, Vector2 direction)
+    internal static float ArrowCap(Transform parent, float left, float y, Vector2 direction)
     {
         const float width = 44f;
         var center = new Vector2(left + width * 0.5f, y + 2f);
@@ -745,14 +745,14 @@ public class TitleSettings
             new[] { new Vector2(center - width * 0.5f + 3f, y - 25f), new Vector2(center + width * 0.5f - 3f, y - 25f) }, thickness: 3f, closed: false);
     }
 
-    static Texture2D GridTexture()
+    internal static Texture2D GridTexture()
     {
         Texture2D texture = PixelArt.MakeTexture(40, 40, (x, y) => x == 0 || y == 0 ? new Color32(255, 255, 255, 255) : default);
         texture.wrapMode = TextureWrapMode.Repeat;
         return texture;
     }
 
-    static Texture2D StripeTexture()
+    internal static Texture2D StripeTexture()
     {
         Texture2D texture = PixelArt.MakeTexture(30, 30, (x, y) => ((x - y) % 30 + 30) % 30 < 12 ? new Color32(255, 255, 255, 255) : default);
         texture.wrapMode = TextureWrapMode.Repeat;

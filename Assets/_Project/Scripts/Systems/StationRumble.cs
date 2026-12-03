@@ -40,6 +40,8 @@ public class StationRumble : MonoBehaviour
     [Header("Lights and Screen")]
     [Tooltip("Dims and turns toward the emergency color during rumbles. Usually the global light.")]
     public Light2D globalLight;
+    [Tooltip("Something else sets that light every frame (dark rooms, the reactor's heat), so this goes on top of whatever it's given.")]
+    public bool onTop;
     public Color emergencyColor = new Color(1f, 0.45f, 0.25f);
     [Tooltip("How much the picture warps, fringes, and darkens at the height of a rumble or a heavy impact, 0 to 1.")]
     [Range(0f, 1f)] public float screenDistortion = 0.6f;
@@ -74,6 +76,8 @@ public class StationRumble : MonoBehaviour
     private float rumbleStrength;
     private float lightIntensity;
     private Color lightColor;
+    private float givenIntensity, setIntensity = -1f;
+    private Color givenColor, setColor;
 
     void Awake()
     {
@@ -92,8 +96,8 @@ public class StationRumble : MonoBehaviour
 
         if (globalLight != null)
         {
-            lightIntensity = globalLight.intensity;
-            lightColor = globalLight.color;
+            lightIntensity = onTop ? 1f : globalLight.intensity;
+            lightColor = onTop ? Color.white : globalLight.color;
         }
 
         CreateScreenEffects();
@@ -175,8 +179,19 @@ public class StationRumble : MonoBehaviour
         if (screenEffects != null)
             screenEffects.weight = Mathf.Clamp01(amount * 1.3f + punch) * screenDistortion;
 
-        UpdateLight(amount);
+        if (!onTop) UpdateLight(amount);
         EmitDust(amount);
+    }
+
+    // after everything else has set the light
+    void LateUpdate()
+    {
+        if (!onTop || globalLight == null) return;
+        if (globalLight.intensity != setIntensity) givenIntensity = globalLight.intensity;
+        if (globalLight.color != setColor) givenColor = globalLight.color;
+        UpdateLight(Envelope() * rumbleStrength);
+        globalLight.intensity = setIntensity = givenIntensity * globalLight.intensity;
+        globalLight.color = setColor = givenColor * globalLight.color;
     }
 
     void ScheduleNext()

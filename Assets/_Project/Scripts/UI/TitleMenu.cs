@@ -1,14 +1,12 @@
 using TMPro;
 using UnityEngine;
 
-public enum TitleChoice { None, Start, Continue, Quit, Back }
+public enum TitleChoice { None, Start, Continue, Quit, Back, Jump }
 
 // title menu
 public class TitleMenu
 {
-    const string ContinueItem = "CONTINUE", NewGameItem = "NEW GAME", StartItem = "START", SettingsItem = "SETTINGS";
-    static readonly string[] FreshItems = { StartItem, SettingsItem, "QUIT" };
-    static readonly string[] SavedItems = { ContinueItem, NewGameItem, SettingsItem, "QUIT" };
+    const string ContinueItem = "CONTINUE", NewGameItem = "NEW GAME", StartItem = "START", SettingsItem = "SETTINGS", ChaptersItem = "CHAPTERS";
     readonly string[] Items;
     const float Spacing = 300f;
     static readonly Color Bright = new Color(0.82f, 1f, 0.98f);
@@ -20,6 +18,7 @@ public class TitleMenu
     readonly float[] scales;
     readonly HudShape leftBracket, rightBracket, underline;
     readonly TitleSettings settings;
+    readonly TitleChapterSelect chapters;
     readonly MenuInput input = new MenuInput();
     readonly AudioSource sfx;
     readonly AudioClip moveClip, selectClip, backClip;
@@ -29,11 +28,17 @@ public class TitleMenu
     float openedAt = -10f, closedAt = -10f, chosenAt = -10f;
 
     public bool IsOpen { get; private set; }
+    public CheckpointJump.Stage JumpTarget { get; private set; }
 
-    public TitleMenu(RectTransform parent, Vector2 position, RectTransform screen, TMP_FontAsset font, AudioSource sfx)
+    public TitleMenu(RectTransform parent, Vector2 position, RectTransform screen, TMP_FontAsset font, AudioSource sfx, bool chapterSelect)
     {
         this.sfx = sfx;
-        Items = SaveGame.HasSave ? SavedItems : FreshItems;
+        var items = new System.Collections.Generic.List<string>();
+        if (SaveGame.HasSave) items.AddRange(new[] { ContinueItem, NewGameItem });
+        else items.Add(StartItem);
+        if (chapterSelect) items.Add(ChaptersItem);
+        items.AddRange(new[] { SettingsItem, "QUIT" });
+        Items = items.ToArray();
         labels = new TextMeshProUGUI[Items.Length];
         scales = new float[Items.Length];
         moveClip = TitleUI.Tone("Move", 990f, 0.06f, 0.35f);
@@ -60,6 +65,16 @@ public class TitleMenu
         underline = TitleUI.Shape("Underline", row, TitleUI.Fade(Cyan, 0.6f), new[] { Vector2.zero, Vector2.right }, thickness: 2f, feather: 4f, closed: false);
 
         settings = new TitleSettings(screen, font, sfx, moveClip, selectClip, backClip);
+        chapters = new TitleChapterSelect(screen, font, sfx, moveClip, selectClip, backClip);
+    }
+
+    public bool PanelOpen => settings.IsOpen || chapters.IsOpen;
+
+    public void OpenChapters(float now)
+    {
+        if (PanelOpen) return;
+        sfx.PlayOneShot(selectClip, 0.45f);
+        chapters.Open(now);
     }
 
     public void Open(float now)
@@ -86,6 +101,14 @@ public class TitleMenu
         {
             if (acceptInput) settings.Tick(now, input);
         }
+        else if (chapters.IsOpen)
+        {
+            if (acceptInput && chapters.Tick(now, input))
+            {
+                JumpTarget = chapters.Chosen;
+                choice = TitleChoice.Jump;
+            }
+        }
         else if (acceptInput && IsOpen && now - openedAt > 0.15f)
         {
             int step = input.StepX != 0 ? input.StepX : input.StepY;
@@ -109,6 +132,7 @@ public class TitleMenu
 
         Animate(now, dt);
         settings.Animate(now);
+        chapters.Animate(now);
         return choice;
     }
 
@@ -132,6 +156,9 @@ public class TitleMenu
                 sfx.PlayOneShot(selectClip, 0.45f);
                 settings.Open(now);
                 return TitleChoice.None;
+            case ChaptersItem:
+                OpenChapters(now);
+                return TitleChoice.None;
             default:
                 sfx.PlayOneShot(selectClip, 0.45f);
                 return TitleChoice.Quit;
@@ -141,7 +168,7 @@ public class TitleMenu
     void Animate(float now, float dt)
     {
         float shown = IsOpen ? TitleUI.EaseOut(TitleUI.Phase(now, openedAt, openedAt + 0.3f)) : 1f - TitleUI.Phase(now, closedAt, closedAt + 0.2f);
-        group.alpha = shown * (settings.IsOpen ? 0.3f : 1f);
+        group.alpha = shown * (PanelOpen ? 0.3f : 1f);
         if (shown <= 0f) return;
 
         float follow = 1f - Mathf.Exp(-dt * 18f);

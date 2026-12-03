@@ -24,7 +24,7 @@ public class WeaponHotbar : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale == 0f || combat.IsBusy) return;
+        if (Time.timeScale == 0f || combat.IsBusy || DialogueBox.Busy) return;
 
         for (int i = 0; i < slots.Count && i < 9; i++)
         {

@@ -88,6 +88,13 @@ public class FirstPersonView : MonoBehaviour
         public int width;
     }
 
+    struct Beam
+    {
+        public Vector2 at, look;
+        public float reach, cos;
+        public Color color;
+    }
+
     static readonly Dictionary<Texture2D, Pixels> spritePixels = new Dictionary<Texture2D, Pixels>();
 
     private RectTransform rect;
@@ -111,10 +118,13 @@ public class FirstPersonView : MonoBehaviour
     private readonly List<Prop> props = new List<Prop>();
     private readonly List<SpriteRenderer> lying = new List<SpriteRenderer>();
     private readonly Dictionary<Vector2Int, List<SpriteRenderer>> lyingIn = new Dictionary<Vector2Int, List<SpriteRenderer>>();
+    private readonly Dictionary<Vector2Int, (Sprite sprite, Color tint, Vector2 corner)> rugs = new Dictionary<Vector2Int, (Sprite, Color, Vector2)>();
     private readonly List<SpriteRenderer> about = new List<SpriteRenderer>();
     private readonly List<SpriteRenderer> hung = new List<SpriteRenderer>();
     private readonly List<StationCamera> cameras = new List<StationCamera>();
     private readonly List<CameraSpider> spiders = new List<CameraSpider>();
+    private readonly List<Beam> beams = new List<Beam>();
+    private readonly List<StationCamera> litCameras = new List<StationCamera>();
     private readonly List<PointLight> lights = new List<PointLight>();
     private readonly List<Light2D> sceneLights = new List<Light2D>();
     private readonly List<Standee> standees = new List<Standee>();
@@ -192,6 +202,7 @@ public class FirstPersonView : MonoBehaviour
         props.Clear();
         lying.Clear();
         lyingIn.Clear();
+        rugs.Clear();
         about.Clear();
         hung.Clear();
         cameras.Clear();
@@ -202,7 +213,7 @@ public class FirstPersonView : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!shown || texture == null) return;
+        if (!shown || texture == null || PauseMenu.IsPaused) return;
 
         float deltaTime = Time.unscaledDeltaTime;
         refreshTimer -= deltaTime;
@@ -317,6 +328,7 @@ public class FirstPersonView : MonoBehaviour
                     here.Add(flat);
                 }
         }
+        FindRugs();
         foreach (KeyValuePair<GameObject, List<SpriteRenderer>> piece in furniture)
         {
             piece.Value.Sort((a, b) => b.sortingOrder.CompareTo(a.sortingOrder));
@@ -337,6 +349,29 @@ public class FirstPersonView : MonoBehaviour
         {
             float lightReach = MaxDistance + spider.BeamReach;
             if (((Vector2)spider.transform.position - eye).sqrMagnitude < lightReach * lightReach) spiders.Add(spider);
+        }
+    }
+
+    // carpets and rugs are floor tiles, not sprites
+    void FindRugs()
+    {
+        rugs.Clear();
+        int reach = Mathf.CeilToInt(MaxDistance + 2f);
+        foreach (Tilemap map in FindObjectsByType<Tilemap>())
+        {
+            if (map.name != "Rugs") continue;
+            Vector3Int middle = map.WorldToCell(new Vector3(eye.x, eye.y, 0f));
+            for (int x = -reach; x <= reach; x++)
+                for (int y = -reach; y <= reach; y++)
+                {
+                    var cell = new Vector3Int(middle.x + x, middle.y + y, middle.z);
+                    Sprite sprite = map.GetSprite(cell);
+                    if (sprite == null) continue;
+                    Vector3 center = map.GetCellCenterWorld(cell);
+                    Vector2 size = map.layoutGrid != null ? (Vector2)map.layoutGrid.cellSize : Vector2.one;
+                    var corner = new Vector2(center.x - size.x * 0.5f, center.y - size.y * 0.5f);
+                    rugs[new Vector2Int(Mathf.FloorToInt(center.x), Mathf.FloorToInt(center.y))] = (sprite, map.GetColor(cell) * map.color, corner);
+                }
         }
     }
 
@@ -575,6 +610,11 @@ public class FirstPersonView : MonoBehaviour
         float fu = world.x - cx;
         float fv = world.y - cy;
         Color surface = fu < 0.05f || fv < 0.05f ? GroutColor : ((cx + cy) & 1) == 0 ? FloorColor : FloorAltColor;
+        if (rugs.TryGetValue(new Vector2Int(cx, cy), out var rug))
+        {
+            Color woven = (Color)Sample(rug.sprite, world.x - rug.corner.x, world.y - rug.corner.y) * rug.tint;
+            if (woven.a > 0.05f) surface = Color.Lerp(surface, woven, woven.a);
+        }
 
         if (!lyingIn.TryGetValue(new Vector2Int(cx, cy), out List<SpriteRenderer> here)) return Lit(surface, MappedLight(world, 0f), distance);
         foreach (SpriteRenderer body in here)
@@ -582,7 +622,10 @@ public class FirstPersonView : MonoBehaviour
             if (body == null || !body.enabled) continue;
             Bounds b = body.bounds;
             if (world.x < b.min.x || world.x > b.max.x || world.y < b.min.y || world.y > b.max.y) continue;
-            float u = (world.x - b.min.x) / b.size.x, v = (world.y - b.min.y) / b.size.y;
+            Vector3 local = body.transform.InverseTransformPoint(new Vector3(world.x, world.y, body.transform.position.z));
+            Bounds shape = body.sprite.bounds;
+            float u = (local.x - shape.min.x) / shape.size.x, v = (local.y - shape.min.y) / shape.size.y;
+            if (u < 0f || u > 1f || v < 0f || v > 1f) continue;
             Color painted = (Color)Sample(body.sprite, body.flipX ? 1f - u : u, v) * body.color;
             if (painted.a < 0.05f) continue;
             surface = Color.Lerp(surface, painted, painted.a);
@@ -742,39 +785,43 @@ public class FirstPersonView : MonoBehaviour
         texture.Apply(false);
     }
 
+    // read spider eyes once a frame, not per texel
     void SweepingLight()
     {
-        bool any = false;
+        litCameras.Clear();
         foreach (StationCamera watcher in cameras)
-            if (watcher != null && watcher.Lit) any = true;
+            if (watcher != null && watcher.Lit) litCameras.Add(watcher);
+        beams.Clear();
         foreach (CameraSpider spider in spiders)
-            if (spider != null && spider.Shown) any = true;
-        if (!any) return;
+        {
+            if (spider == null || !spider.Shown) continue;
+            float reach = spider.BeamReach, cos = Mathf.Cos(spider.BeamHalfAngle * Mathf.Deg2Rad);
+            for (int e = 0; e < spider.EyeTotal; e++)
+            {
+                spider.EyeAt(e, out Vector3 at, out Vector2 look, out Color color, out float beam);
+                if (beam <= 0f || reach <= 0f) continue;
+                beams.Add(new Beam { at = at, look = look.normalized, reach = reach, cos = cos, color = color * (beam * SpiderBeamStrength) });
+            }
+        }
+        if (litCameras.Count == 0 && beams.Count == 0) return;
 
         foreach (int i in floorTexels)
         {
             Vector2 point = floorAt[i];
             Color added = Color.clear;
-            foreach (StationCamera watcher in cameras)
+            foreach (StationCamera watcher in litCameras)
             {
-                if (watcher == null) continue;
                 float strength = watcher.LightAt(point);
                 if (strength > 0f) added += watcher.LightColor * (strength * CameraLightStrength);
             }
-            foreach (CameraSpider spider in spiders)
+            foreach (Beam beam in beams)
             {
-                if (spider == null || !spider.Shown) continue;
-                float reach = spider.BeamReach;
-                if (((Vector2)spider.Hub - point).sqrMagnitude > reach * reach) continue;
-                for (int e = 0; e < spider.EyeTotal; e++)
-                {
-                    spider.EyeAt(e, out Vector3 at, out Vector2 look, out Color color, out float beam);
-                    if (beam <= 0f) continue;
-                    Vector2 to = point - (Vector2)at;
-                    float distance = to.magnitude;
-                    if (distance >= reach || Vector2.Angle(look, to) > spider.BeamHalfAngle) continue;
-                    added += color * (beam * SpiderBeamStrength * (1f - distance / reach));
-                }
+                Vector2 to = point - beam.at;
+                float far = to.sqrMagnitude;
+                if (far >= beam.reach * beam.reach) continue;
+                float distance = Mathf.Sqrt(far);
+                if (Vector2.Dot(beam.look, to) < beam.cos * distance) continue;
+                added += beam.color * (1f - distance / beam.reach);
             }
             if (added.maxColorComponent <= 0f) continue;
             float fog = Mathf.Exp(-FogDensity * Vector2.Dot(point - eye, forward));
@@ -948,7 +995,8 @@ public class FirstPersonView : MonoBehaviour
     void Line(Vector3 from, Vector3 to, float thickness, Color surface, Color light)
     {
         if (!Project(from, out Vector2 a, out float atA) || !Project(to, out Vector2 b, out float atB)) return;
-        int steps = Mathf.CeilToInt(Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y))) + 1;
+        float thin = Mathf.Max(0.5f, thickness * focal / Mathf.Max(atA, atB) * 0.5f);
+        int steps = Mathf.CeilToInt(Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y)) / Mathf.Max(1f, thin * 0.5f)) + 1;
         if (steps > 2000) return;
         for (int s = 0; s <= steps; s++)
         {

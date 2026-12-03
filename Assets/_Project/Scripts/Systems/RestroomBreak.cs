@@ -116,7 +116,7 @@ public class RestroomBreak : MonoBehaviour
 
     public static event System.Action KnockedOut;
 
-    private bool breakBegun, urgent, relieved, asked;
+    private bool breakBegun, urgent, relieved, asked, knockedOut;
     private readonly HashSet<CrewMember> talkedTo = new HashSet<CrewMember>();
 
     void OnEnable()
@@ -260,12 +260,17 @@ public class RestroomBreak : MonoBehaviour
             occupiedToilet.Vacate();
         }
         if (attendant == null) return;
+        attendant.talkLines = attendantAfter;
+        BringInAttendant();
+    }
+
+    void BringInAttendant()
+    {
         if (attendantComesIn != null)
         {
             attendant.transform.position = attendantComesIn.position;
             if (attendant.TryGetComponent(out Rigidbody2D body)) body.position = attendantComesIn.position;
         }
-        attendant.talkLines = attendantAfter;
         attendant.gameObject.SetActive(true);
     }
 
@@ -286,6 +291,26 @@ public class RestroomBreak : MonoBehaviour
         TechnicianVoice.Hush();
         Hold();
 
+        yield return SkippableScene.Play(InTheStall(), OutOfTheStall);
+        if (attendant != null)
+        {
+            yield return Talk(attendant, askToFix);
+            bool said = DialogueBox.LastPick != 1;
+            attendant.talkLines = attendantAfter;
+            Hold();
+            yield return TechnicianVoice.Think(said ? agreed : refused);
+        }
+
+        asked = true;
+        hud.SetObjective(objectiveFix);
+        MapScreen.SetTarget(toolsRoom, toolsLabel);
+        player.ClearScriptedInput();
+        toilet.Done();
+        StartCoroutine(WalkIntoStorage());
+    }
+
+    IEnumerator InTheStall()
+    {
         ScreenFade fade = ScreenFade.Get();
         yield return fade.FadeTo(1f, 0.6f);
         yield return Wait(blackoutSeconds * 0.6f);
@@ -301,37 +326,36 @@ public class RestroomBreak : MonoBehaviour
             fade.PlaySound(flushSound, FlushNoise);
             yield return Wait(0.5f);
             occupiedToilet.SayFromInside(asItBreaks, 1.8f);
-            StartCoroutine(TechnicianVoice.Think(technicianHearsIt));
-            yield return occupiedToilet.Break();
+            SkippableScene.Alongside(TechnicianVoice.Think(technicianHearsIt));
+            yield return occupiedToilet.StartCoroutine(occupiedToilet.Break());
             yield return Wait(0.4f);
             occupiedToilet.Vacate();
         }
 
+        if (attendant == null) yield break;
+        BringInAttendant();
+        yield return null;
+        attendant.FaceTowards(player.transform.position);
+        attendant.Say(attendantCallOut, 2.2f);
+        yield return Wait(2.4f);
+    }
+
+    IEnumerator OutOfTheStall()
+    {
+        ScreenFade fade = ScreenFade.Get();
+        yield return fade.FadeTo(1f, 0.25f);
+        if (occupiedToilet != null)
+        {
+            occupiedToilet.BreakNow();
+            occupiedToilet.Vacate();
+        }
         if (attendant != null)
         {
-            if (attendantComesIn != null)
-            {
-                attendant.transform.position = attendantComesIn.position;
-                if (attendant.TryGetComponent(out Rigidbody2D body)) body.position = attendantComesIn.position;
-            }
-            attendant.gameObject.SetActive(true);
+            BringInAttendant();
             yield return null;
             attendant.FaceTowards(player.transform.position);
-            attendant.Say(attendantCallOut, 2.2f);
-            yield return Wait(2.4f);
-            yield return Talk(attendant, askToFix);
-            bool said = DialogueBox.LastPick != 1;
-            attendant.talkLines = attendantAfter;
-            Hold();
-            yield return TechnicianVoice.Think(said ? agreed : refused);
         }
-
-        asked = true;
-        hud.SetObjective(objectiveFix);
-        MapScreen.SetTarget(toolsRoom, toolsLabel);
-        player.ClearScriptedInput();
-        toilet.Done();
-        StartCoroutine(WalkIntoStorage());
+        yield return fade.FadeTo(0f, 0.4f);
     }
 
     IEnumerator WalkIntoStorage()
@@ -378,6 +402,34 @@ public class RestroomBreak : MonoBehaviour
         SuitHelper pip = SuitHelper.Exists ? SuitHelper.Get() : null;
         if (pip != null) pip.Hush();
         Hold();
+
+        yield return SkippableScene.Play(ShelfComesDown(hud, pip), () => OutCold(hud));
+        if (string.IsNullOrEmpty(wakeUpScene)) Debug.LogWarning($"{name}: there's no wakeUpScene to load, so Chapter 1 ends on black.", this);
+        else
+        {
+            ChapterTwoDirector.ArrivingFromChapterOne = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(wakeUpScene);
+        }
+    }
+
+    IEnumerator OutCold(TutorialHud hud)
+    {
+        Music.Stop(0.4f);
+        yield return hud.FadeTo(1f, 0.4f);
+        GoOut();
+        shelf.Done();
+        if (SuitHelper.Exists) SkippableScene.PutInPipLog(PipManager.Lines.shelfWobble);
+    }
+
+    void GoOut()
+    {
+        if (knockedOut) return;
+        knockedOut = true;
+        KnockedOut?.Invoke();
+    }
+
+    IEnumerator ShelfComesDown(TutorialHud hud, SuitHelper pip)
+    {
         yield return Wait(0.3f);
 
         if (!string.IsNullOrEmpty(reachLine)) TechnicianVoice.Say(reachLine, 1.2f);
@@ -389,6 +441,7 @@ public class RestroomBreak : MonoBehaviour
         TechnicianVoice.Say(gotIt, 1.4f);
         yield return Wait(1.3f);
 
+        Music.Stop(1.2f);
         yield return DistantRumble();
         yield return Wait(1.2f);
         yield return TechnicianVoice.Think(whatWasThat);
@@ -398,10 +451,10 @@ public class RestroomBreak : MonoBehaviour
         float feetY = at.y - DepthSort.FeetToCenter;
         if (pip != null) pip.Tell(PipManager.Lines.shelfWobble);
         bool hit = false;
-        StartCoroutine(Quake(() => hit));
+        SkippableScene.Alongside(Quake(() => hit));
         yield return shelf.Topple(at + new Vector2(0f, 0.45f), feetY);
         hit = true;
-        KnockedOut?.Invoke();
+        GoOut();
 
         if (pip != null) pip.Hush();
         TechnicianVoice.Hush();
@@ -424,12 +477,6 @@ public class RestroomBreak : MonoBehaviour
         if (cam != null && cam.orthographic) cam.orthographicSize = normalSize;
 
         yield return hud.TitleCard(timeSkip, timeSkipHoldSeconds);
-        if (string.IsNullOrEmpty(wakeUpScene)) Debug.LogWarning($"{name}: there's no wakeUpScene to load, so Chapter 1 ends on black.", this);
-        else
-        {
-            ChapterTwoDirector.ArrivingFromChapterOne = true;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(wakeUpScene);
-        }
     }
 
     IEnumerator DistantRumble()

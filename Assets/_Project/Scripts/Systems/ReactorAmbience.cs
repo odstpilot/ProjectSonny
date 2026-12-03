@@ -23,6 +23,8 @@ public class ReactorAmbience : MonoBehaviour
     public Color irradiatedColor = new Color(1f, 0.88f, 0.2f);
     [Range(0f, 1f)] public float irradiatedBoost = 0.18f;
     public float fadeSeconds = 1.2f;
+    [Tooltip("In the lockdown: the station's lights go this color, and the wash and edge with them.")]
+    public Color alertColor = new Color(1f, 0.2f, 0.14f);
 
     private readonly List<(Light2D light, Color color)> station = new List<(Light2D, Color)>();
     private Transform player;
@@ -83,19 +85,25 @@ public class ReactorAmbience : MonoBehaviour
 
     void Apply()
     {
+        float alert = ReactorLockdown.Alert;
         foreach ((Light2D light, Color color) in station)
-            if (light != null) light.color = Color.Lerp(color, stationColor, blend);
+            if (light != null) light.color = Color.Lerp(color, Color.Lerp(stationColor, alertColor, alert * 0.45f), blend);
         float flicker = 1f + 0.06f * (Mathf.PerlinNoise(Time.time * 1.3f, 0.7f) - 0.5f);
-        if (glow != null) glow.intensity = glowIntensity * blend * flicker;
+        if (glow != null)
+        {
+            glow.intensity = glowIntensity * blend * flicker;
+            glow.color = Color.Lerp(glowColor, alertColor, alert * 0.4f);
+        }
         if (wash == null) return;
-        Color tint = Color.Lerp(washColor, irradiatedColor, irradiated);
+        Color tint = Color.Lerp(Color.Lerp(washColor, alertColor, alert), irradiatedColor, irradiated);
         float pulse = irradiated * (0.6f + 0.4f * Mathf.Sin(Time.time * 7f));
         float building = ReactorSurge.Warning;
         float surge = building * building * (0.65f + 0.35f * Mathf.Sin(Time.time * Mathf.Lerp(6f, 22f, building))) * 0.3f
                       + ReactorSurge.Flash * 0.55f;
         tint = Color.Lerp(tint, new Color(1f, 0.92f, 0.6f), ReactorSurge.Flash);
         wash.color = new Color(tint.r, tint.g, tint.b, (washAlpha + irradiatedBoost * pulse + surge) * blend);
-        edge.color = new Color(tint.r, tint.g * 0.8f, tint.b * 0.5f, (edgeAlpha + irradiatedBoost * 1.5f * pulse) * blend);
+        float alarm = alert * (0.15f + 0.15f * Mathf.Sin(Time.time * 5f));
+        edge.color = new Color(tint.r, tint.g * 0.8f, tint.b * 0.5f, (edgeAlpha + irradiatedBoost * 1.5f * pulse + alarm) * blend);
         wash.enabled = edge.enabled = blend > 0.001f;
     }
 }

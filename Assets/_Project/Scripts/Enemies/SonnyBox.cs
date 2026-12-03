@@ -5,6 +5,7 @@ using UnityEngine.Rendering.Universal;
 public class SonnyBox : MonoBehaviour
 {
     public enum Look { Auto, Installed, Rogue, Shadow }
+    public enum PylonState { Live, Overloaded, Broken }
 
     const float PixelsPerUnit = 20f;
     const float ArtPixelsPerUnit = 32f;
@@ -56,6 +57,8 @@ public class SonnyBox : MonoBehaviour
 
     public bool IsAwake { get; private set; }
     public bool IsPowered { get; private set; }
+    public bool IsShutDown { get; private set; }
+    public int PylonCount => pylons.Count;
 
     private SpriteRenderer lens;
     private SpriteRenderer halo;
@@ -87,19 +90,33 @@ public class SonnyBox : MonoBehaviour
 
     class RigPiece
     {
+        public Transform holder;
+        public string kind;
         public SpriteRenderer body, lights;
         public Sprite live, dead, lightsA, lightsB;
         public Light2D light;
         public float lightIntensity;
         public float flickerSeed;
         public float nextBlink;
+        public PylonState state;
     }
     private readonly System.Collections.Generic.List<RigPiece> rig = new System.Collections.Generic.List<RigPiece>();
+    private readonly System.Collections.Generic.List<RigPiece> pylons = new System.Collections.Generic.List<RigPiece>();
+    static readonly Color OverloadColor = new Color(1f, 0.82f, 0.4f);
+    static readonly Color ShieldColor = new Color(1f, 0.2f, 0.12f);
+    const float ShieldMiddle = 5.2f;
+    static readonly Vector2 ShieldSize = new Vector2(7.6f, 12.5f);
+    private SpriteRenderer shieldRing, shieldFill;
+    private float shield, shieldTarget, shieldHit;
+    private float glitchUntil;
+    private float humFade = 1f;
     private bool unhinged;
     private Sprite cubeSprite, glitchSprite;
     private float nextTwitch, twitchUntil;
     private Vector2 twitchOffset;
     private bool twitchGlitch;
+    private bool cubeAway;
+    private float strainUntil, coreLit = 1f;
 
     void Awake()
     {
@@ -165,24 +182,136 @@ public class SonnyBox : MonoBehaviour
         float awakeness = shines ? Mathf.Max(awake, 0.65f) : awake;
         float brightness = Mathf.Lerp(0.35f, 1f, awakeness) * Mathf.Lerp(0.55f, 1f, pulse);
         float lit = power >= 1f ? 1f : power * (Mathf.PerlinNoise(Time.time * 18f, 0f) > 0.35f ? 1f : 0.2f);
+        coreLit = cubeAway ? (Random.value < 0.3f ? 0.35f : 0.12f) : 1f;
         bool flickering = Time.unscaledTime < flickerUntil;
         Color color = flickering ? flickerColor : lensColor;
         if (flickering) brightness = 1f;
 
-        lens.color = new Color(color.r, color.g, color.b, Mathf.Lerp(0.5f, 1f, brightness) * lit);
-        halo.color = new Color(color.r, color.g, color.b, 0.35f * brightness * lit);
+        lens.color = new Color(color.r, color.g, color.b, Mathf.Lerp(0.5f, 1f, brightness) * lit * coreLit);
+        halo.color = new Color(color.r, color.g, color.b, 0.35f * brightness * lit * coreLit);
         halo.transform.localScale = Vector3.one * Mathf.Lerp(1f, 2.2f, awakeness) * Mathf.Lerp(0.9f, 1.1f, pulse);
         if (glow != null)
         {
-            glow.intensity = glowIntensity * Mathf.Lerp(0.5f, 1.8f, awakeness) * Mathf.Lerp(0.6f, 1f, pulse) * lit;
+            glow.intensity = glowIntensity * Mathf.Lerp(0.5f, 1.8f, awakeness) * Mathf.Lerp(0.6f, 1f, pulse) * lit * coreLit;
             glow.color = color;
         }
         if (hum.clip != null)
         {
-            hum.pitch = humPitch * Mathf.Lerp(0.8f, 1.1f, awake) * (flickering ? 0.7f : 1f);
-            hum.volume = SoundManager.Volume(humSound);
+            if (IsShutDown) humFade = Mathf.MoveTowards(humFade, 0f, Time.deltaTime / (WakeTime * 2.5f));
+            hum.pitch = humPitch * Mathf.Lerp(0.8f, 1.1f, awake) * (flickering ? 0.7f : 1f) * Mathf.Lerp(0.35f, 1f, humFade);
+            hum.volume = SoundManager.Volume(humSound) * humFade;
+            if (IsShutDown && humFade <= 0f && hum.isPlaying) hum.Stop();
         }
         UpdateArt(lit, brightness, flickering ? flickerColor : (Color?)null);
+        UpdateShield();
+    }
+
+    public PylonState PylonStateAt(int index) => pylons[index].state;
+    public Transform Pylon(int index) => pylons[index].holder;
+    public Vector2 PylonTop(int index) => (Vector2)pylons[index].holder.position + new Vector2(0f, PylonEmitterHeight - DepthSort.FeetToCenter);
+    public Vector2 Lens => artRoot != null ? (Vector2)artRoot.position + lensOffset - new Vector2(0f, ArtSortHeight) : (Vector2)transform.position + lensOffset;
+    public Vector2 ChipCenter => (Vector2)transform.position + new Vector2(0f, ArtSortHeight - DepthSort.FeetToCenter);
+    public Sprite CubeSprite => cubeSprite;
+    public Sprite GlitchSprite => glitchSprite;
+    public SpriteRenderer PylonArt(int index) => pylons[index].body;
+    public bool CubeAway => cubeAway;
+
+    // the cube's off its base: the beam gutters with nothing to hold
+    public void SetCubeAway(bool away) => cubeAway = away;
+
+    // it tries to lift off and can't
+    public void Strain(float seconds)
+    {
+        strainUntil = Mathf.Max(strainUntil, Time.time + seconds);
+        nextTwitch = 0f;
+    }
+
+    public void SetPylon(int index, PylonState state)
+    {
+        RigPiece piece = pylons[index];
+        if (piece.state == state) return;
+        piece.state = state;
+        if (state == PylonState.Broken && piece.dead == null) piece.dead = Art($"Installed_Dead{piece.kind}");
+    }
+
+    public void Hurt()
+    {
+        nextTwitch = 0f;
+        glitchUntil = Time.time + 0.25f;
+        Flicker(Color.white, 0.08f);
+    }
+
+    public void SetShield(bool up, bool instant = false)
+    {
+        shieldTarget = up ? 1f : 0f;
+        if (instant) shield = shieldTarget;
+    }
+
+    public void ShieldHit() => shieldHit = 1f;
+
+    // its own monitors, for its words
+    public void AddScreens(bool calm = false)
+    {
+        foreach (RigPiece piece in rig)
+        {
+            if (piece.kind != "Monitor") continue;
+            SonnyScreen had = piece.holder.GetComponentInChildren<SonnyScreen>(true);
+            if (had != null)
+            {
+                had.calm = calm;
+                if (calm) had.Set(true);
+                continue;
+            }
+            Bounds art = piece.body.bounds;
+            var holder = new GameObject("Screen");
+            holder.SetActive(false);
+            holder.transform.SetParent(piece.holder, false);
+            holder.transform.position = new Vector3(art.center.x, art.center.y + art.extents.y * 0.3f, piece.holder.position.z);
+            var screen = holder.AddComponent<SonnyScreen>();
+            screen.screenSize = new Vector2(art.size.x * 0.8f, art.size.y * 0.4f);
+            screen.calm = calm;
+            holder.SetActive(true);
+            if (calm) screen.Set(true);
+        }
+    }
+
+    // the red drains out and it's the box that was installed, dead
+    public void ShutDown(bool instant = false)
+    {
+        if (IsShutDown) return;
+        IsShutDown = true;
+        IsPowered = false;
+        shieldTarget = 0f;
+        if (deadCubeSprite == null) deadCubeSprite = Art("Installed_Dead");
+        if (deadBaseSprite == null) deadBaseSprite = Art("Installed_DeadBase");
+        foreach (RigPiece piece in rig)
+            if (piece.dead == null) piece.dead = Art($"Installed_Dead{piece.kind}");
+        if (!instant) return;
+        power = 0f;
+        shield = 0f;
+        humFade = 0f;
+        if (hum.isPlaying) hum.Stop();
+    }
+
+    void UpdateShield()
+    {
+        if (artRoot == null) return;
+        shield = Mathf.MoveTowards(shield, shieldTarget, Time.deltaTime * 1.5f);
+        shieldHit = Mathf.MoveTowards(shieldHit, 0f, Time.deltaTime * 4f);
+        if (shield <= 0f && shieldRing == null) return;
+        if (shieldRing == null)
+        {
+            shieldFill = CreateGlowSprite("Shield", CombatSprites.SoftCircleTexture, 1f, 13);
+            shieldRing = CreateGlowSprite("Shield Edge", CombatSprites.RingTexture, 1f, 14);
+            shieldFill.transform.localPosition = shieldRing.transform.localPosition = new Vector3(0f, ShieldMiddle - ArtSortHeight, 0f);
+        }
+        float wobble = Mathf.PerlinNoise(Time.time * 3f, 0.7f);
+        float size = Mathf.Lerp(0.6f, 1f, shield);
+        shieldFill.transform.localScale = shieldRing.transform.localScale = new Vector3(ShieldSize.x, ShieldSize.y, 1f) * size;
+        Color tint = Color.Lerp(ShieldColor, Color.white, shieldHit);
+        shieldFill.color = new Color(tint.r, tint.g, tint.b, shield * (0.12f + 0.05f * wobble + 0.25f * shieldHit));
+        shieldRing.color = new Color(tint.r, tint.g, tint.b, shield * (0.35f + 0.25f * wobble + 0.4f * shieldHit) * (Random.value < 0.04f ? 0.3f : 1f));
+        shieldFill.enabled = shieldRing.enabled = shield > 0.001f;
     }
 
     Look ResolvedLook()
@@ -311,6 +440,8 @@ public class SonnyBox : MonoBehaviour
 
         var piece = new RigPiece
         {
+            holder = holder,
+            kind = kind,
             live = live,
             dead = Art($"{look}_Dead{kind}"),
             body = ArtLayer("Body", live, sortingLayer != null ? 6 : 0, false, holder),
@@ -346,6 +477,7 @@ public class SonnyBox : MonoBehaviour
             solid.offset = new Vector2(0f, foot.y * 0.5f - lift);
         }
         rig.Add(piece);
+        if (kind == "Pylon") pylons.Add(piece);
     }
 
     void UpdateArt(float lit, float brightness, Color? slip)
@@ -359,8 +491,9 @@ public class SonnyBox : MonoBehaviour
         artCube.color = body;
         Color beam = slip ?? (shadow ? lensColor : Color.white);
         bool twitching = unhinged && lit > 0.5f && Twitching();
-        float beamAlpha = lit * Mathf.Lerp(0.6f, 1f, brightness) * (twitching && Random.value < 0.5f ? 0.2f : 1f);
+        float beamAlpha = lit * coreLit * Mathf.Lerp(0.6f, 1f, brightness) * (twitching && Random.value < 0.5f ? 0.2f : 1f);
         artBeam.color = new Color(beam.r, beam.g, beam.b, beamAlpha * (shadow ? ShadowLights : 1f));
+        artCube.enabled = !cubeAway;
 
         if (lit > 0f) bobTime += Time.deltaTime;
         if (dead)
@@ -370,25 +503,35 @@ public class SonnyBox : MonoBehaviour
         }
         else
         {
-            artCube.sprite = twitching && twitchGlitch && glitchSprite != null ? glitchSprite : cubeSprite;
+            bool glitch = twitching && (twitchGlitch || Time.time < glitchUntil);
+            artCube.sprite = glitch && glitchSprite != null ? glitchSprite : cubeSprite;
             float wave = unhinged
                 ? (Mathf.PerlinNoise(bobTime * 0.9f, 0.37f) - 0.5f) * 2.6f
                 : Mathf.Sin(bobTime * Mathf.PI * 2f / BobSeconds);
             float bob = Mathf.Round(wave * BobPixels * lit);
             float rise = Mathf.Round(-RestPixels * (1f - power));
             Vector2 jerk = twitching ? twitchOffset : Vector2.zero;
+            if (Time.time < strainUntil && lit > 0.5f)
+            {
+                jerk = new Vector2(Random.Range(-3, 4), Random.Range(4, 16));
+                if (Random.value < 0.5f && glitchSprite != null) artCube.sprite = glitchSprite;
+            }
             artCube.transform.localPosition = new Vector3(jerk.x / ArtPixelsPerUnit, (bob + rise + jerk.y) / ArtPixelsPerUnit - ArtSortHeight, 0f);
         }
 
         foreach (RigPiece piece in rig)
         {
-            piece.body.sprite = dead && piece.dead != null ? piece.dead : piece.live;
-            piece.body.color = shadow ? ShadowBody : Color.white;
+            bool broken = dead || piece.state == PylonState.Broken;
+            bool hot = !broken && piece.state == PylonState.Overloaded;
+            float strobe = hot ? 0.5f + 0.5f * Mathf.Sin(Time.time * 18f + piece.flickerSeed) : 0f;
+            piece.body.sprite = broken && piece.dead != null ? piece.dead : piece.live;
+            piece.body.color = shadow ? ShadowBody : hot ? Color.Lerp(Color.white, OverloadColor, 0.4f + 0.6f * strobe) : Color.white;
             float sputter = unhinged && Mathf.PerlinNoise(Time.time * 7f, piece.flickerSeed) < 0.28f ? 0.15f : 1f;
-            float on = dead ? 0f : lit * Mathf.Lerp(0.75f, 1f, brightness) * sputter;
+            float on = broken ? 0f : hot ? Mathf.Lerp(0.5f, 1f, strobe) : lit * Mathf.Lerp(0.75f, 1f, brightness) * sputter;
             if (piece.lights != null)
             {
-                piece.lights.color = shadow ? new Color(lensColor.r, lensColor.g, lensColor.b, on * ShadowLights) : new Color(1f, 1f, 1f, on);
+                piece.lights.color = shadow ? new Color(lensColor.r, lensColor.g, lensColor.b, on * ShadowLights)
+                    : hot ? new Color(OverloadColor.r, OverloadColor.g, OverloadColor.b, on) : new Color(1f, 1f, 1f, on);
                 if (piece.lightsB != null && Time.time >= piece.nextBlink)
                 {
                     piece.lights.sprite = piece.lights.sprite == piece.lightsA ? piece.lightsB : piece.lightsA;
@@ -397,8 +540,8 @@ public class SonnyBox : MonoBehaviour
             }
             if (piece.light != null)
             {
-                piece.light.intensity = piece.lightIntensity * on * (shadow ? ShadowLights : 1f);
-                piece.light.color = slip ?? lensColor;
+                piece.light.intensity = piece.lightIntensity * on * (shadow ? ShadowLights : 1f) * (hot ? 2.5f : 1f);
+                piece.light.color = hot ? OverloadColor : slip ?? lensColor;
             }
         }
     }

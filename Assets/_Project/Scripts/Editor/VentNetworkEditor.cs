@@ -12,7 +12,7 @@ public class VentNetworkEditor : Editor
     const float MinCellPixels = 10f;
     const float MaxCellPixels = 26f;
 
-    enum Brush { Wall, Duct, Dent, Squeeze, Hatch, Grate }
+    enum Brush { Wall, Duct, Dent, Squeeze, Hatch, Rat, Grate }
 
     static readonly GUIContent[] BrushLabels =
     {
@@ -21,6 +21,7 @@ public class VentNetworkEditor : Editor
         new GUIContent("Dent", "A dented panel: bangs when crawled over, unless the player crawls carefully."),
         new GUIContent("Squeeze", "A tight squeeze: one key at a time to get through. Keep squeezes to straight runs."),
         new GUIContent("Hatch", "Where the drone comes out when the noise fills up."),
+        new GUIContent("Rat", "Open duct with a rat in it."),
         new GUIContent("Grate", "A way in and out. It connects to the Vent Grate in the scene with the same number."),
     };
 
@@ -29,6 +30,7 @@ public class VentNetworkEditor : Editor
     static readonly Color DentColor = new Color(0.86f, 0.56f, 0.26f);
     static readonly Color SqueezeColor = new Color(0.95f, 0.8f, 0.25f);
     static readonly Color HatchColor = new Color(0.8f, 0.22f, 0.2f);
+    static readonly Color RatColor = new Color(0.66f, 0.5f, 0.78f);
     static readonly Color GrateColor = new Color(0.36f, 0.74f, 0.4f);
     static readonly Color GridLineColor = new Color(0.05f, 0.05f, 0.06f);
     static readonly Color ButtonColor = new Color(0f, 0f, 0f, 0.15f);
@@ -96,6 +98,7 @@ public class VentNetworkEditor : Editor
             case Brush.Dent: return 'd';
             case Brush.Squeeze: return 's';
             case Brush.Hatch: return 'r';
+            case Brush.Rat: return 'x';
             case Brush.Grate: return (char)('0' + grateNumber);
             default: return '#';
         }
@@ -209,13 +212,14 @@ public class VentNetworkEditor : Editor
             case 'd': return DentColor;
             case 's': return SqueezeColor;
             case 'r': return HatchColor;
+            case 'x': return RatColor;
             default: return mark >= '1' && mark <= '9' ? GrateColor : WallColor;
         }
     }
 
     void DrawCellLabel(Rect square, char mark, int fontSize)
     {
-        string text = mark == 'd' ? "D" : mark == 's' ? "S" : mark == 'r' ? "R" : mark >= '1' && mark <= '9' ? mark.ToString() : null;
+        string text = mark == 'd' ? "D" : mark == 's' ? "S" : mark == 'r' ? "R" : mark == 'x' ? "X" : mark >= '1' && mark <= '9' ? mark.ToString() : null;
         if (text == null) return;
         cellLabel.fontSize = fontSize;
         cellLabel.normal.textColor = mark == 'r' ? Color.white : new Color(0.08f, 0.08f, 0.1f);
@@ -345,7 +349,7 @@ public class VentNetworkEditor : Editor
             for (int x = 0; x < rows[row].Length; x++)
             {
                 char mark = rows[row][x];
-                bool known = mark == '.' || mark == 'd' || mark == 's' || mark == 'r' || (mark >= '1' && mark <= '9');
+                bool known = mark == '.' || mark == 'd' || mark == 's' || mark == 'r' || mark == 'x' || (mark >= '1' && mark <= '9');
                 map[x, row] = known ? mark : '#';
             }
         }

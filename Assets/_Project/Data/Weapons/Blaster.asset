@@ -37,7 +37,7 @@ MonoBehaviour:
   chargeTime: 1.2
   chargeMoveSpeedMultiplier: 0.35
   fizzleCooldown: 0.35
-  fireWhenFull: 0
+  fireWhenFull: 1
   energyColor: {r: 0.35, g: 0.9, b: 1, a: 1}
   coreColor: {r: 0.9, g: 1, b: 1, a: 1}
   ballSize: 0.55

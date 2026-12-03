@@ -59,7 +59,7 @@ public class PlayerHealthHandler : MonoBehaviour
 
     public Vector3 RespawnPoint
     {
-        get => spawnPosition;
+        get => HeldRespawn ?? spawnPosition;
         set
         {
             spawnPosition = value;
@@ -67,7 +67,16 @@ public class PlayerHealthHandler : MonoBehaviour
         }
     }
 
+    // the boss fight keeps them in its room, whatever else sets the point
+    public Vector3? HeldRespawn { get; set; }
+
+    // the screen's covered, and they're about to be put back
+    public static event System.Action Returning;
     public static event System.Action Respawned;
+    public static bool AnyDying { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetOnPlay() => AnyDying = false;
 
     public bool IsDying { get; private set; }
 
@@ -105,11 +114,17 @@ public class PlayerHealthHandler : MonoBehaviour
         if (!spawnPositionSet)
             spawnPosition = transform.position;
 
+        if (DevSheet.Invincible) health.cannotDie = true;
         hud = HealthHud.Get();
         hud.Track(health);
         hud.TrackStamina(GetComponent<PlayerController>());
         PauseMenu.Get();
         CreateDeathEffects();
+    }
+
+    void OnDestroy()
+    {
+        if (IsDying) AnyDying = false;
     }
 
     void OnEnable()
@@ -157,6 +172,9 @@ public class PlayerHealthHandler : MonoBehaviour
     IEnumerator Die()
     {
         IsDying = true;
+        AnyDying = true;
+        Locker.ForceOutPlayer();
+        VentNetwork.ForceOutPlayer();
         SetFrozen(true);
         Vector3 diedAt = transform.position;
         bool wasSimulated = rb != null && rb.simulated;
@@ -197,14 +215,16 @@ public class PlayerHealthHandler : MonoBehaviour
         while (!screen.ContinuePressed && (autoContinueAfter <= 0f || Time.unscaledTime - waitingSince < autoContinueAfter))
             yield return null;
 
+        Returning?.Invoke();
+        Vector3 back = RespawnPoint;
         transform.rotation = Quaternion.identity;
         if (cam != null && cam.orthographic) cam.orthographicSize = normalSize;
         if (deathEffects != null) deathEffects.weight = 0f;
         vignetteAlpha = 0f;
-        transform.position = spawnPosition;
+        transform.position = back;
         if (rb != null)
         {
-            rb.position = spawnPosition;
+            rb.position = back;
             rb.linearVelocity = Vector2.zero;
             rb.simulated = wasSimulated;
         }
@@ -217,10 +237,11 @@ public class PlayerHealthHandler : MonoBehaviour
         if (staticClip != null) StartCoroutine(PlayFor(staticClip, 0.6f));
         if (draggedBack) DraggedBack.Blackout();
         yield return screen.Hide();
-        if (draggedBack) yield return DraggedBack.Run(this, spawnPosition, held: true);
+        if (draggedBack) yield return DraggedBack.Run(this, back, held: true);
 
         SetFrozen(false);
         IsDying = false;
+        AnyDying = false;
         Respawned?.Invoke();
     }
 

@@ -57,7 +57,22 @@ public class CrewAftermath : MonoBehaviour
     {
         if (player == null) player = FindAnyObjectByType<PlayerController>();
         for (int i = 0; i < bodies.Length; i++)
-            if (bodies[i].body != null) AddLoot(bodies[i].body, i);
+        {
+            if (bodies[i].body == null) continue;
+            LayShadow(bodies[i].body);
+            AddLoot(bodies[i].body, i);
+        }
+    }
+
+    // the shadow turned with the body and sat at its feet, so put it under the whole of it
+    static void LayShadow(Transform body)
+    {
+        Transform shadow = body.Find("Shadow");
+        if (shadow == null) return;
+        float scale = Mathf.Max(0.0001f, body.lossyScale.x);
+        Vector3 size = shadow.lossyScale;
+        shadow.SetPositionAndRotation(new Vector3(body.position.x, body.position.y - 0.12f, shadow.position.z), Quaternion.identity);
+        shadow.localScale = new Vector3(size.x * 1.5f / scale, size.y * 1.15f / scale, 1f);
     }
 
     void AddLoot(Transform body, int index)

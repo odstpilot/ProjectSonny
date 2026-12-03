@@ -18,6 +18,8 @@ public partial class TitleScreen : MonoBehaviour
     public AudioClip ambience;
     [Tooltip("Played when START is chosen.")]
     public AudioClip confirmSound;
+    [Tooltip("CHAPTERS on the menu: the dev sheet, for playtesters to jump to any chapter or stage. F9 opens it too. Turn off for the final build.")]
+    public bool chapterSelect = true;
 
     const float AmbienceVolume = 0.35f;
     const string PromptText = "PRESS ANY BUTTON TO BEGIN";
@@ -93,6 +95,7 @@ public partial class TitleScreen : MonoBehaviour
         nextGlitch = startTime + IntroEnd + Random.Range(3f, 6f);
         nextMeteors = startTime + 1.6f;
         nextSheen = startTime + IntroEnd + 2f;
+        Music.Play(Music.Track.Title, 3f);
     }
 
     void Update()
@@ -109,7 +112,14 @@ public partial class TitleScreen : MonoBehaviour
                 break;
             case State.Waiting:
                 menu.Tick(now, dt, false);
-                if (Input.anyKeyDown && now - waitingSince > 0.15f)
+                if (DevSheetKey())
+                {
+                    state = State.Menu;
+                    menu.Open(now);
+                    menu.OpenChapters(now);
+                    glitchEnd = now + 0.12f;
+                }
+                else if (Input.anyKeyDown && now - waitingSince > 0.15f)
                 {
                     state = State.Menu;
                     menu.Open(now);
@@ -118,8 +128,14 @@ public partial class TitleScreen : MonoBehaviour
                 }
                 break;
             case State.Menu:
+                if (DevSheetKey()) menu.OpenChapters(now);
                 TitleChoice choice = menu.Tick(now, dt);
-                if (choice == TitleChoice.Start)
+                if (choice == TitleChoice.Jump)
+                {
+                    CheckpointJump.Stage stage = menu.JumpTarget;
+                    if (stage != null && CheckpointJump.Prepare(stage.scene, stage.id)) StartCoroutine(Leave(false, stage.scene));
+                }
+                else if (choice == TitleChoice.Start)
                 {
                     SaveGame.NewGame();
                     StartCoroutine(Leave(false, nextScene));
@@ -152,6 +168,8 @@ public partial class TitleScreen : MonoBehaviour
         AnimateSound(now);
     }
 
+    bool DevSheetKey() => Input.GetKeyDown(CheckpointJump.PanelKey) && (chapterSelect || Application.isEditor || Debug.isDebugBuild);
+
     void EnterWaiting(float now, bool fromBoot)
     {
         state = State.Waiting;
@@ -162,6 +180,7 @@ public partial class TitleScreen : MonoBehaviour
     {
         state = State.Leaving;
         leaveTime = 0f;
+        Music.Stop(1.5f);
 
         AsyncOperation loading = null;
         if (!quit)

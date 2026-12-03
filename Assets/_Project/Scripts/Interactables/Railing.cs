@@ -23,7 +23,7 @@ public class Railing : MonoBehaviour
 
     void AddRail(string railName, BoxCollider2D box, float edge)
     {
-        var rail = new GameObject(railName).AddComponent<SpriteRenderer>();
+        var rail = new GameObject(railName).AddSprite();
         rail.transform.SetParent(transform, false);
         rail.transform.localPosition = box.offset + new Vector2(0f, edge);
         rail.sprite = RailSprite;

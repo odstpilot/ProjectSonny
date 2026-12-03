@@ -458,7 +458,7 @@ public class StationLight : MonoBehaviour
 
     SpriteRenderer NewSprite(string childName, Sprite sprite, string sortingLayer, int order)
     {
-        var child = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var child = new GameObject(childName).AddSprite();
         child.transform.SetParent(transform, false);
         child.transform.localPosition = fixtureOffset;
         child.sprite = sprite;

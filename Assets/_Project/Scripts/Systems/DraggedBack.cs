@@ -144,7 +144,7 @@ public static class DraggedBack
         DepthSort.Group(bot);
         var art = new GameObject("Body");
         art.transform.SetParent(bot.transform, false);
-        var sprite = art.AddComponent<SpriteRenderer>();
+        var sprite = art.AddSprite();
         sprite.sprite = look[0];
         sprite.flipX = away.x < 0f;
         if (material != null) sprite.sharedMaterial = material;

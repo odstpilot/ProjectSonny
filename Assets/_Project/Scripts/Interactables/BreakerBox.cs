@@ -13,7 +13,7 @@ public class BreakerBox : MonoBehaviour
 
     void Awake()
     {
-        var panel = new GameObject("Panel").AddComponent<SpriteRenderer>();
+        var panel = new GameObject("Panel").AddSprite();
         panel.transform.SetParent(transform, false);
         panel.sprite = MakePanel();
         panel.sortingLayerName = sortingLayer;

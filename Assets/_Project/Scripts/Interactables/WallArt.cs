@@ -25,7 +25,7 @@ public class WallArt : MonoBehaviour
         {
             var picture = new GameObject("Picture") { hideFlags = HideFlags.DontSave };
             picture.transform.SetParent(transform, false);
-            art = picture.AddComponent<SpriteRenderer>();
+            art = picture.AddSprite();
             art.sortingLayerName = "Collision";
             art.sortingOrder = 3;
         }

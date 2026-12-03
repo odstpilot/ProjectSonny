@@ -34,7 +34,7 @@ public class ScrapBurst : MonoBehaviour
 
     void Start()
     {
-        piece = gameObject.AddComponent<SpriteRenderer>();
+        piece = gameObject.AddSprite();
         piece.sprite = sprite;
         piece.sortingLayerName = "Top";
         piece.sortingOrder = 12;

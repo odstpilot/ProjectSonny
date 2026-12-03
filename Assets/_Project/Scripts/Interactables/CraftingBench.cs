@@ -26,7 +26,7 @@ public class CraftingBench : Terminal
     protected override void Awake()
     {
         base.Awake();
-        var art = new GameObject("Bench").AddComponent<SpriteRenderer>();
+        var art = new GameObject("Bench").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         if (sprite == null) sprite = Make();

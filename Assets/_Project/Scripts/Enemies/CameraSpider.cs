@@ -1071,7 +1071,7 @@ public class CameraSpider : MonoBehaviour
         bodyArt = new GameObject("Body").transform;
         bodyArt.SetParent(transform, false);
         bodyArt.localPosition = new Vector3(0f, EyeLift, 0f);
-        var shell = bodyArt.gameObject.AddComponent<SpriteRenderer>();
+        var shell = bodyArt.gameObject.AddSprite();
         shell.sprite = bodySprite;
         if (lit != null) shell.sharedMaterial = lit;
         tinted.Add((shell, shell.color));
@@ -1111,7 +1111,7 @@ public class CameraSpider : MonoBehaviour
 
     SpriteRenderer Part(string partName, Sprite sprite, Material material, int order, Color color, Transform parent = null)
     {
-        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        var part = new GameObject(partName).AddSprite();
         part.transform.SetParent(parent != null ? parent : transform, false);
         part.sprite = sprite;
         if (material != null) part.sharedMaterial = material;

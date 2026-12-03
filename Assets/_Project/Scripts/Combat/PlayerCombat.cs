@@ -98,7 +98,7 @@ public class PlayerCombat : MonoBehaviour
 
     SpriteRenderer BarPart(string partName, Color color, int order)
     {
-        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        var part = new GameObject(partName).AddSprite();
         part.sprite = CombatSprites.Square;
         part.color = color;
         part.sortingLayerName = "Top";

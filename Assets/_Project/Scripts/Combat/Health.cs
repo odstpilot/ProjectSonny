@@ -75,7 +75,7 @@ public class Health : MonoBehaviour, IDamageable
         if (flashMaterial == null) return;
         for (int i = 0; i < renderers.Length; i++)
         {
-            var overlay = new GameObject("HitFlash").AddComponent<SpriteRenderer>();
+            var overlay = new GameObject("HitFlash").AddSprite();
             overlay.transform.SetParent(renderers[i].transform, false);
             overlay.sharedMaterial = flashMaterial;
             overlay.enabled = false;

@@ -928,7 +928,7 @@ public class PlaceholderRobot : MonoBehaviour
 
     static SpriteRenderer BarPart(string partName, int order)
     {
-        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        var part = new GameObject(partName).AddSprite();
         part.sprite = CombatSprites.Square;
         part.sortingLayerName = "Top";
         part.sortingOrder = order;

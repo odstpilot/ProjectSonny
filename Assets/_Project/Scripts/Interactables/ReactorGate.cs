@@ -101,7 +101,7 @@ public class ReactorGate : MonoBehaviour
 
     SpriteRenderer Piece(string pieceName, Sprite sprite, int order)
     {
-        var piece = new GameObject(pieceName).AddComponent<SpriteRenderer>();
+        var piece = new GameObject(pieceName).AddSprite();
         piece.transform.SetParent(art, false);
         piece.sprite = sprite;
         piece.sortingLayerName = DepthSort.Layer;

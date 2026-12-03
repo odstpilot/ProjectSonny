@@ -189,7 +189,7 @@ public class ArcCaster : MonoBehaviour
 
     static SpriteRenderer MarkLayer(string layerName, Transform parent, Sprite sprite, int order)
     {
-        var layer = new GameObject(layerName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(layerName).AddSprite();
         layer.transform.SetParent(parent, false);
         layer.sprite = sprite;
         layer.sortingLayerName = "FloorObject";
@@ -296,7 +296,7 @@ public class ArcCaster : MonoBehaviour
         var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         texture.SetPixels32(pixels);
         texture.Apply(false);
-        var bolt = new GameObject("Bolt").AddComponent<SpriteRenderer>();
+        var bolt = new GameObject("Bolt").AddSprite();
         bolt.sprite = Sprite.Create(texture, new Rect(0f, 0f, w, h), Vector2.zero, PixelsPerUnit);
         bolt.transform.position = new Vector3(min.x - Margin / PixelsPerUnit, min.y - Margin / PixelsPerUnit, 0f);
         bolt.sortingLayerName = "Top";

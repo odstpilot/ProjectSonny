@@ -37,7 +37,7 @@ public class ToolShelf : Terminal
     protected override void Awake()
     {
         base.Awake();
-        art = new GameObject("Rack").AddComponent<SpriteRenderer>();
+        art = new GameObject("Rack").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         art.sprite = MakeShelf(true);
@@ -136,7 +136,7 @@ public class ToolShelf : Terminal
 
     SpriteRenderer MakeFallingCrate()
     {
-        var crate = new GameObject("Falling Crate").AddComponent<SpriteRenderer>();
+        var crate = new GameObject("Falling Crate").AddSprite();
         crate.transform.SetParent(transform.parent, false);
         crate.transform.position = TopCratePoint;
         crate.sprite = MakeCrate();

@@ -104,7 +104,7 @@ public class RadiationLeak : MonoBehaviour
             floorArt = Layer("Vent", Cached("vent", () => DrawVent(false)), 8, false);
             slotsLit = Cached("ventlit", () => DrawVent(true));
             glowArt = Layer("Vent Glow", slotsLit, 9, true);
-            plume = new GameObject("Plume").AddComponent<SpriteRenderer>();
+            plume = new GameObject("Plume").AddSprite();
             plume.transform.SetParent(transform, false);
             plume.transform.localPosition = new Vector3(0f, 1.2f, 0f);
             plume.transform.localScale = new Vector3(2.4f, 3.4f, 1f);
@@ -134,7 +134,7 @@ public class RadiationLeak : MonoBehaviour
         int count = kind == Kind.Pool ? Motes : PlumeMotes;
         for (int i = 0; i < count; i++)
         {
-            var mote = new Mote { sprite = new GameObject("Mote").AddComponent<SpriteRenderer>() };
+            var mote = new Mote { sprite = new GameObject("Mote").AddSprite() };
             mote.sprite.transform.SetParent(transform, false);
             mote.sprite.sprite = pixel;
             mote.sprite.sortingLayerName = DepthSort.Layer;
@@ -261,7 +261,7 @@ public class RadiationLeak : MonoBehaviour
 
     SpriteRenderer Layer(string layerName, Sprite sprite, int order, bool glows)
     {
-        var layer = new GameObject(layerName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(layerName).AddSprite();
         layer.transform.SetParent(transform, false);
         layer.sprite = sprite;
         layer.sortingLayerName = "Floor";

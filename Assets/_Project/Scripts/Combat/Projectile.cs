@@ -28,7 +28,7 @@ public class Projectile : MonoBehaviour
         }
         else
         {
-            var spriteRenderer = go.AddComponent<SpriteRenderer>();
+            var spriteRenderer = go.AddSprite();
             if (data.projectileSprite != null)
             {
                 spriteRenderer.sprite = data.projectileSprite;

@@ -96,7 +96,7 @@ public static class TutorialSetPieces
         HitEffects.Sparks(point, Vector2.down, 30, 7f, 150f, SparkBright, SparkHot);
         HitEffects.Ring(point, new Color(1f, 0.85f, 0.6f, 0.7f), 3f);
 
-        var hole = new GameObject("Breach").AddComponent<SpriteRenderer>();
+        var hole = new GameObject("Breach").AddSprite();
         hole.transform.position = point;
         hole.sprite = DrawBreach(new System.Random()).ToSprite(new Vector2(0.5f, 0.5f));
         hole.sortingLayerName = "Collision";
@@ -180,7 +180,7 @@ public static class TutorialSetPieces
         chevron.Line(2, 14, 8, 8, Arrow, 3);
         chevron.Line(8, 8, 2, 2, Arrow, 3);
 
-        var arrow = new GameObject("Guide Arrow").AddComponent<SpriteRenderer>();
+        var arrow = new GameObject("Guide Arrow").AddSprite();
         arrow.sprite = chevron.ToSprite(new Vector2(0.5f, 0.5f));
         arrow.sortingLayerName = "Top";
         arrow.sortingOrder = 30;

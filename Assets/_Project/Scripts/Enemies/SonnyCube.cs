@@ -152,7 +152,7 @@ public class SonnyCube : MonoBehaviour, IDamageable
 
     static SpriteRenderer Renderer(string childName, Transform parent, string sortingLayer, int order, Sprite sprite, Material material)
     {
-        var made = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var made = new GameObject(childName).AddSprite();
         made.transform.SetParent(parent, false);
         made.sprite = sprite;
         made.sortingLayerName = sortingLayer;

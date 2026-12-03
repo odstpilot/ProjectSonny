@@ -27,7 +27,7 @@ public class ToolCrate : Terminal
     protected override void Awake()
     {
         base.Awake();
-        art = new GameObject("Crate").AddComponent<SpriteRenderer>();
+        art = new GameObject("Crate").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         IsOpen = startOpen;

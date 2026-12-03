@@ -51,7 +51,7 @@ public class StairHatch : MonoBehaviour
         left = Plate("Left Plate", half, high, 0f, -size.x * 0.5f);
         right = Plate("Right Plate", half, high, 1f, size.x * 0.5f);
 
-        padlock = new GameObject("Padlock").AddComponent<SpriteRenderer>();
+        padlock = new GameObject("Padlock").AddSprite();
         padlock.transform.SetParent(transform, false);
         padlock.sprite = PixelArt.FromText(Padlock, new System.Collections.Generic.Dictionary<char, Color32> { { '#', new Color32(255, 255, 255, 255) } },
             12f, new Vector2(0.5f, 0.5f));
@@ -59,7 +59,7 @@ public class StairHatch : MonoBehaviour
         padlock.sortingOrder = Order + 2;
         if (CombatSprites.EffectMaterial != null) padlock.sharedMaterial = CombatSprites.EffectMaterial;
 
-        badge = new GameObject("Badge").AddComponent<SpriteRenderer>();
+        badge = new GameObject("Badge").AddSprite();
         badge.transform.SetParent(transform, false);
         badge.sprite = PixelArt.ToSprite(PixelArt.MakeTexture(20, 20, (px, py) =>
             (px < 2 || px > 17) && (py < 2 || py > 17) ? new Color32(0, 0, 0, 0) : Outline), 12f, new Vector2(0.5f, 0.5f));
@@ -78,7 +78,7 @@ public class StairHatch : MonoBehaviour
 
     Transform Plate(string plateName, int wide, int high, float pivot, float x)
     {
-        var plate = new GameObject(plateName).AddComponent<SpriteRenderer>();
+        var plate = new GameObject(plateName).AddSprite();
         plate.transform.SetParent(transform, false);
         plate.transform.localPosition = new Vector3(x, 0f, 0f);
         bool flip = pivot > 0.5f;

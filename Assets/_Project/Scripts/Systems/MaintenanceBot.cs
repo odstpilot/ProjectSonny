@@ -56,18 +56,18 @@ public class MaintenanceBot : MonoBehaviour
         frames = MakeFrames(kind);
         voicePitch = 1.4f + (Mathf.Abs(unitName.GetHashCode()) % 40) / 100f;
 
-        art = new GameObject("Art").AddComponent<SpriteRenderer>();
+        art = new GameObject("Art").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         art.sprite = frames[0];
 
-        eye = new GameObject("Eye").AddComponent<SpriteRenderer>();
+        eye = new GameObject("Eye").AddSprite();
         eye.transform.SetParent(art.transform, false);
         eye.sprite = EyeSprite;
         eye.color = EyeColor;
         eye.sortingOrder = 1;
 
-        var shadow = new GameObject("Shadow").AddComponent<SpriteRenderer>();
+        var shadow = new GameObject("Shadow").AddSprite();
         shadow.transform.SetParent(transform, false);
         shadow.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter + 0.04f, 0f);
         shadow.sprite = ShadowSprite;

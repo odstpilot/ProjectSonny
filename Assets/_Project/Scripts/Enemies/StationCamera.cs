@@ -13,6 +13,8 @@ public class StationCamera : MonoBehaviour
     public bool hostile;
     [Tooltip("Can't see the player at all, for a level holding it off for a moment.")]
     public bool blind;
+    [Tooltip("Dead for good: no light, no sight, just sparks. An EMP doesn't change it.")]
+    public bool broken;
     [Tooltip("The room it's in, by its marker in the layout: only robots in the same room answer it.")]
     public char room;
 
@@ -122,6 +124,10 @@ public class StationCamera : MonoBehaviour
         legTarget = baseAngle + sweep;
         shownColor = hostile ? watchColor : calmColor;
         BuildArt();
+        if (!broken) return;
+        state = State.Off;
+        stateUntil = float.PositiveInfinity;
+        aim = baseAngle - sweep - trackReach * 0.5f;
     }
 
     void OnEnable() => all.Add(this);
@@ -311,6 +317,7 @@ public class StationCamera : MonoBehaviour
 
     public void Shutdown(float seconds)
     {
+        if (broken) return;
         state = State.Off;
         stateUntil = Time.time + seconds;
         detection = 0f;
@@ -392,17 +399,17 @@ public class StationCamera : MonoBehaviour
         housingPivot.SetParent(transform, false);
         housingPivot.localPosition = new Vector3(0f, mountHeight, 0f);
 
-        var bracket = new GameObject("Bracket").AddComponent<SpriteRenderer>();
+        var bracket = new GameObject("Bracket").AddSprite();
         bracket.transform.SetParent(housingPivot, false);
         bracket.sprite = bracketSprite;
         Wall(bracket, 3);
 
-        housing = new GameObject("Body").AddComponent<SpriteRenderer>();
+        housing = new GameObject("Body").AddSprite();
         housing.transform.SetParent(housingPivot, false);
         housing.sprite = housingFrames[0];
         Wall(housing, 4);
 
-        lens = new GameObject("Lens").AddComponent<SpriteRenderer>();
+        lens = new GameObject("Lens").AddSprite();
         lens.transform.SetParent(housing.transform, false);
         lens.sprite = lensSprite;
         Wall(lens, 5);

@@ -135,7 +135,7 @@ public class BlastDoor : MonoBehaviour
     {
         Vector2 size = doorway.size;
 
-        var shutterRenderer = new GameObject("Shutter").AddComponent<SpriteRenderer>();
+        var shutterRenderer = new GameObject("Shutter").AddSprite();
         shutter = shutterRenderer.transform;
         shutter.SetParent(transform, false);
         shutter.localPosition = doorway.offset + (vertical ? new Vector2(0f, size.y * 0.5f) : new Vector2(-size.x * 0.5f, 0f));
@@ -155,7 +155,7 @@ public class BlastDoor : MonoBehaviour
             shutterRenderer.sprite = MakeShutter(vertical ? size.y : size.x);
         }
 
-        lamp = new GameObject("Lamp").AddComponent<SpriteRenderer>();
+        lamp = new GameObject("Lamp").AddSprite();
         lamp.transform.SetParent(transform, false);
         lamp.transform.localPosition = doorway.offset + (vertical ? new Vector2(0f, size.y * 0.5f + 0.3f) : new Vector2(-size.x * 0.5f - 0.3f, 0f));
         lamp.transform.localScale = new Vector3(0.2f, 0.2f, 1f);

@@ -89,6 +89,7 @@ public static class ChapterTwoBuilder
             else Debug.LogWarning("Chapter 3 builder: there's no way into the reactor core, so the technician starts in the storage room.");
 
             ChapterOneBuilder.PlaceControlRoomCrawl(floors);
+            BreakBenchCamera(floors);
             var three = new GameObject("Chapter 3 Director").AddComponent<ChapterThreeDirector>();
             three.transform.SetParent(floor.level);
             three.player = player.GetComponent<PlayerController>();
@@ -105,6 +106,38 @@ public static class ChapterTwoBuilder
 
         return true;
     }
+
+    // the camera by the workbench, on the way from the reactor to the control room, is dead
+    static void BreakBenchCamera(FloorOneBuilder.BuiltFloor[] floors)
+    {
+        CraftingBench bench = floors.SelectMany(f => f.level.GetComponentsInChildren<CraftingBench>(true)).FirstOrDefault();
+        if (bench == null)
+        {
+            Debug.LogWarning("Chapter 3 builder: there's no workbench, so no camera by it to break.");
+            return;
+        }
+        StationCamera camera = floors.SelectMany(f => f.level.GetComponentsInChildren<StationCamera>(true))
+            .OrderBy(c => Vector2.Distance(c.transform.position, bench.transform.position)).FirstOrDefault();
+        if (camera == null)
+        {
+            Debug.LogWarning("Chapter 3 builder: there's no camera near the workbench to break.");
+            return;
+        }
+        camera.broken = true;
+        camera.name += " (Broken)";
+        TutorialLevelBuilder.Record(camera);
+        if (camera.TryGetComponent(out Inspectable look))
+        {
+            look.thoughts = BrokenCameraThoughts;
+            TutorialLevelBuilder.Record(look);
+        }
+        Debug.Log($"Chapter 3 builder: broke {camera.name}, {Vector2.Distance(camera.transform.position, bench.transform.position):0.0} from the workbench.");
+    }
+
+    static readonly string[] BrokenCameraThoughts =
+    {
+        "This one's fried... just sparking, at least it's not watching me",
+    };
 
     static void EndAtTheReactor(FloorOneBuilder.BuiltFloor[] floors)
     {

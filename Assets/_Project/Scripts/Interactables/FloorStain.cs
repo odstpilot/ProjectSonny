@@ -16,7 +16,7 @@ public class FloorStain : MonoBehaviour
         Kind picked = kind == Kind.Any ? (dice.NextDouble() < 0.6 ? Kind.Scorch : Kind.Coolant) : kind;
 
         sprite = (picked == Kind.Scorch ? WreckageArt.Scorch(dice) : WreckageArt.CoolantSpill(dice)).ToSprite(new Vector2(0.5f, 0.5f));
-        var stain = gameObject.AddComponent<SpriteRenderer>();
+        var stain = gameObject.AddSprite();
         stain.sprite = sprite;
         stain.flipX = dice.NextDouble() < 0.5;
         stain.sortingLayerName = "FloorObject";

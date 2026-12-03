@@ -70,7 +70,7 @@ public class SonnyScreen : MonoBehaviour
     {
         seed = Random.value * 10f;
 
-        face = new GameObject("Sonny Face").AddComponent<SpriteRenderer>();
+        face = new GameObject("Sonny Face").AddSprite();
         face.transform.SetParent(transform, false);
         face.transform.localPosition = screenCenter;
         face.sprite = DrawFace();

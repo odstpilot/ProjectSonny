@@ -74,7 +74,7 @@ public class ReactorSurge : MonoBehaviour
         player = found.transform;
         playerHealth = found.GetComponent<Health>();
 
-        wave = new GameObject("Surge Wave").AddComponent<SpriteRenderer>();
+        wave = new GameObject("Surge Wave").AddSprite();
         wave.transform.SetParent(transform, false);
         wave.sprite = CombatSprites.MakeSprite(CombatSprites.RingTexture);
         wave.sortingLayerName = "Top";

@@ -122,7 +122,7 @@ public class SonnyBox : MonoBehaviour
     {
         if (boxSprite != null || !BuildArt())
         {
-            var body = new GameObject("Box").AddComponent<SpriteRenderer>();
+            var body = new GameObject("Box").AddSprite();
             body.transform.SetParent(transform, false);
             body.sprite = boxSprite != null ? boxSprite : MakeBox();
             body.sortingLayerName = "Player";
@@ -381,7 +381,7 @@ public class SonnyBox : MonoBehaviour
         Material solid = CombatSprites.FlashMaterial != null ? CombatSprites.FlashMaterial : CombatSprites.EffectMaterial;
         foreach (Vector2 step in RimSteps)
         {
-            var rim = new GameObject("Rim").AddComponent<SpriteRenderer>();
+            var rim = new GameObject("Rim").AddSprite();
             rim.transform.SetParent(of.transform, false);
             rim.transform.localPosition = step * (2f / ArtPixelsPerUnit);
             rim.sortingLayerID = of.sortingLayerID;
@@ -394,7 +394,7 @@ public class SonnyBox : MonoBehaviour
 
     void AddShadowPool()
     {
-        var pool = new GameObject("Shadow Pool").AddComponent<SpriteRenderer>();
+        var pool = new GameObject("Shadow Pool").AddSprite();
         pool.transform.SetParent(transform, false);
         pool.transform.localPosition = new Vector3(0f, 2f, 0f);
         pool.transform.localScale = new Vector3(18f, 11f, 1f);
@@ -417,7 +417,7 @@ public class SonnyBox : MonoBehaviour
 
     SpriteRenderer ArtLayer(string childName, Sprite sprite, int order, bool glows, Transform parent = null)
     {
-        var layer = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(childName).AddSprite();
         layer.transform.SetParent(parent != null ? parent : transform, false);
         layer.sprite = sprite;
         layer.sortingLayerName = "Player";
@@ -570,7 +570,7 @@ public class SonnyBox : MonoBehaviour
 
     SpriteRenderer CreateGlowSprite(string childName, Texture2D texture, float worldSize, int order)
     {
-        var sprite = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var sprite = new GameObject(childName).AddSprite();
         sprite.transform.SetParent(artRoot != null ? artRoot : transform, false);
         sprite.transform.localPosition = artRoot != null ? lensOffset - new Vector2(0f, ArtSortHeight) : lensOffset;
         sprite.sprite = PixelArt.ToSprite(texture, texture.width / worldSize, new Vector2(0.5f, 0.5f));

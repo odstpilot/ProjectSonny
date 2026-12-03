@@ -536,7 +536,7 @@ public class FinalFlare : MonoBehaviour
         pair.position = new Vector3(at.x, at.y + 0.5f, 0f);
         foreach (float side in new[] { -0.17f, 0.17f })
         {
-            var glow = new GameObject("Eye").AddComponent<SpriteRenderer>();
+            var glow = new GameObject("Eye").AddSprite();
             glow.transform.SetParent(pair, false);
             glow.transform.localPosition = new Vector3(side, 0f, 0f);
             glow.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
@@ -545,7 +545,7 @@ public class FinalFlare : MonoBehaviour
             glow.sortingLayerName = "Top";
             glow.sortingOrder = 1;
             if (CombatSprites.EffectMaterial != null) glow.sharedMaterial = CombatSprites.EffectMaterial;
-            var dot = new GameObject("Pupil").AddComponent<SpriteRenderer>();
+            var dot = new GameObject("Pupil").AddSprite();
             dot.transform.SetParent(glow.transform, false);
             dot.transform.localScale = new Vector3(0.28f, 0.28f, 1f);
             dot.sprite = CombatSprites.Square;
@@ -605,7 +605,7 @@ public class FinalFlare : MonoBehaviour
         var holder = new GameObject("Console Screen");
         holder.transform.SetParent(transform, false);
         holder.transform.position = new Vector3(at.x, at.y + 1.1f, 0f);
-        var screen = holder.AddComponent<SpriteRenderer>();
+        var screen = holder.AddSprite();
         screen.sprite = CombatSprites.Square;
         screen.transform.localScale = new Vector3(1.3f, 0.45f, 1f);
         screen.color = color;

@@ -127,7 +127,7 @@ public class SuitLight : MonoBehaviour
         outline = new SpriteRenderer[OutlineSteps.Length];
         for (int i = 0; i < OutlineSteps.Length; i++)
         {
-            var rim = new GameObject("Suit Outline").AddComponent<SpriteRenderer>();
+            var rim = new GameObject("Suit Outline").AddSprite();
             rim.transform.SetParent(body.transform, false);
             if (unlit != null) rim.sharedMaterial = unlit;
             rim.sortingLayerID = body.sortingLayerID;

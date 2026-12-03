@@ -265,7 +265,7 @@ public class CrewMember : MonoBehaviour
             " #yyyy# ",
             "  ####  ",
         };
-        var marker = new GameObject("Talk To Me").AddComponent<SpriteRenderer>();
+        var marker = new GameObject("Talk To Me").AddSprite();
         marker.sprite = PixelArt.FromText(rows, palette, MarkerPixelsPerUnit, new Vector2(0.5f, 0f));
         marker.sortingLayerName = "Top";
         marker.sortingOrder = 20;

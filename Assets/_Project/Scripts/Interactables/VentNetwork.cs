@@ -80,9 +80,7 @@ public class VentNetwork : MonoBehaviour
     [Tooltip("The technician, at the first squeeze: what it is, and how to get through.")]
     [TextArea] public string[] squeezeIntro =
     {
-        "Ugh, it gets real tight up ahead... I'm gonna have to squeeze through",
-        "Hit each letter as it pops up, before its bar runs out",
-        "Wrong key or too slow and I scrape the duct... and that's loud",
+        "Ugh, real tight up ahead... hit each letter before its bar runs out or I scrape the duct",
     };
     [Tooltip("The technician, at every squeeze after the first.")]
     public string squeezeAgain = "Another tight one... letters, quick, and quiet";

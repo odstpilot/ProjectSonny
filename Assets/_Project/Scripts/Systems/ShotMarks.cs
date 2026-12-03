@@ -27,7 +27,7 @@ public class ShotMarks : MonoBehaviour
         Vector3 scale = transform.lossyScale;
         for (int i = 0; i < n; i++)
         {
-            var mark = new GameObject("Shot Mark").AddComponent<SpriteRenderer>();
+            var mark = new GameObject("Shot Mark").AddSprite();
             mark.transform.SetParent(transform, false);
             Vector2 offset = new Vector2(((float)dice.NextDouble() * 2f - 1f) * bounds.extents.x * spread,
                 ((float)dice.NextDouble() * 2f - 1f) * bounds.extents.y * spread);

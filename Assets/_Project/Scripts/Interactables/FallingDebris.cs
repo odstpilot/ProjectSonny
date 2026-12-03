@@ -285,7 +285,7 @@ public class FallingDebris : MonoBehaviour
 
     SpriteRenderer CreateRenderer(string childName, Sprite sprite, string sortingLayer, int order)
     {
-        var child = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var child = new GameObject(childName).AddSprite();
         child.transform.SetParent(transform, false);
         child.sprite = sprite;
         child.sortingLayerName = sortingLayer;

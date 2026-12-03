@@ -47,7 +47,7 @@ public class WeaponPickup : Terminal
     {
         base.Awake();
         Inventory.Changed += CheckTaken;
-        art = new GameObject("Weapon").AddComponent<SpriteRenderer>();
+        art = new GameObject("Weapon").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localRotation = Quaternion.Euler(0f, 0f, 70f);
         DepthSort.Group(gameObject);

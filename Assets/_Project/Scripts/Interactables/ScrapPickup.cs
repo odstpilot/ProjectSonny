@@ -29,7 +29,7 @@ public class ScrapPickup : Terminal
         base.Awake();
         phase = Random.value * 10f;
         Inventory.Changed += CheckTaken;
-        art = new GameObject("Scrap").AddComponent<SpriteRenderer>();
+        art = new GameObject("Scrap").AddSprite();
         art.transform.SetParent(transform, false);
         art.sprite = Make(material);
         DepthSort.Group(gameObject);

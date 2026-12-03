@@ -259,7 +259,7 @@ public class StealthMeter : MonoBehaviour
         if (signsMade >= MaxArcs) return null;
 
         signsMade++;
-        var sign = new GameObject("Sign").AddComponent<SpriteRenderer>();
+        var sign = new GameObject("Sign").AddSprite();
         sign.transform.SetParent(transform, false);
         sign.sortingLayerName = SortingLayerName;
         sign.sortingOrder = SignSortingOrder;

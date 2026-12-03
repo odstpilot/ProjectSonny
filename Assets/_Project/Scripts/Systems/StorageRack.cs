@@ -41,12 +41,12 @@ public class StorageRack : MonoBehaviour
     {
         DepthSort.Group(gameObject);
         int key = Key();
-        var top = new GameObject("Top").AddComponent<SpriteRenderer>();
+        var top = new GameObject("Top").AddSprite();
         top.transform.SetParent(transform, false);
         top.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter + FaceHeight / PixelsPerUnit, 0f);
         top.sprite = tops.TryGetValue(key, out Sprite made) && made != null ? made : (tops[key] = MakeTop());
         if (!front) return;
-        var face = new GameObject("Face").AddComponent<SpriteRenderer>();
+        var face = new GameObject("Face").AddSprite();
         face.transform.SetParent(transform, false);
         face.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         face.sprite = faces.TryGetValue(key, out made) && made != null ? made : (faces[key] = MakeFace());

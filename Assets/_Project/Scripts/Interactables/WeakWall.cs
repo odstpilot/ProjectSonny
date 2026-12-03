@@ -22,13 +22,13 @@ public class WeakWall : MonoBehaviour
         health = GetComponent<Health>();
         health.Died += OnDied;
 
-        panel = new GameObject("Cracked Panel").AddComponent<SpriteRenderer>();
+        panel = new GameObject("Cracked Panel").AddSprite();
         panel.transform.SetParent(transform, false);
         panel.sprite = MakePanel(false);
         panel.sortingLayerName = "Collision";
         panel.sortingOrder = 5;
 
-        glow = new GameObject("Cracks").AddComponent<SpriteRenderer>();
+        glow = new GameObject("Cracks").AddSprite();
         glow.transform.SetParent(transform, false);
         glow.sprite = MakePanel(true);
         glow.sortingLayerName = "Collision";

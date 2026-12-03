@@ -68,7 +68,7 @@ public class StationProp : MonoBehaviour
     SpriteRenderer Standing(Sprite sprite)
     {
         DepthSort.Group(gameObject);
-        var art = new GameObject("Art").AddComponent<SpriteRenderer>();
+        var art = new GameObject("Art").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         art.sprite = sprite;
@@ -79,7 +79,7 @@ public class StationProp : MonoBehaviour
 
     SpriteRenderer OnWall(Sprite sprite)
     {
-        var art = gameObject.AddComponent<SpriteRenderer>();
+        var art = gameObject.AddSprite();
         art.sprite = sprite;
         art.sortingLayerName = "On the wall";
         art.sortingOrder = 7;
@@ -88,7 +88,7 @@ public class StationProp : MonoBehaviour
 
     void Flat(Sprite sprite)
     {
-        var art = gameObject.AddComponent<SpriteRenderer>();
+        var art = gameObject.AddSprite();
         art.sprite = sprite;
         art.sortingLayerName = "FloorObject";
         art.sortingOrder = 3;
@@ -96,7 +96,7 @@ public class StationProp : MonoBehaviour
 
     void Lamp(Transform parent, Vector2 pixelAt, Color color, float period, float onFraction, int width = 1, string layer = null, int order = 1)
     {
-        var lamp = new GameObject("Lamp").AddComponent<SpriteRenderer>();
+        var lamp = new GameObject("Lamp").AddSprite();
         lamp.transform.SetParent(parent, false);
         lamp.transform.localPosition = new Vector3((pixelAt.x + width * 0.5f) / PixelsPerUnit, (pixelAt.y + 0.5f) / PixelsPerUnit, 0f);
         lamp.transform.localScale = new Vector3(width, 1f, 1f);

@@ -38,14 +38,14 @@ public class RadiationShield : MonoBehaviour
         art.localPosition = new Vector3(0f, DepthSort.FeetToCenter, 0f);
         DepthSort.Group(art.gameObject);
         int pw = Mathf.RoundToInt(w * PixelsPerUnit), pd = Mathf.RoundToInt(d * PixelsPerUnit);
-        var slab = new GameObject("Slab").AddComponent<SpriteRenderer>();
+        var slab = new GameObject("Slab").AddSprite();
         slab.transform.SetParent(art, false);
         slab.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         slab.sprite = PixelArt.ToSprite(Draw(pw, pd), PixelsPerUnit, new Vector2(0.5f, 0f));
         slab.sortingLayerName = DepthSort.Layer;
 
         Vector2 lampAt = new Vector2(0f, (pd + Rise - 3f) / PixelsPerUnit);
-        lamp = new GameObject("Lamp").AddComponent<SpriteRenderer>();
+        lamp = new GameObject("Lamp").AddSprite();
         lamp.transform.SetParent(art, false);
         lamp.transform.localPosition = (Vector3)lampAt - new Vector3(0f, DepthSort.FeetToCenter, 0f);
         lamp.sprite = PixelArt.ToSprite(PixelArt.MakeTexture(4, 2, (x, y) => new Color32(255, 255, 255, 255)), PixelsPerUnit, new Vector2(0.5f, 0.5f));
@@ -100,7 +100,7 @@ public class RadiationShield : MonoBehaviour
             }
             return !(positive && negative);
         }
-        safe = new GameObject("Safe Floor").AddComponent<SpriteRenderer>();
+        safe = new GameObject("Safe Floor").AddSprite();
         safe.transform.SetParent(transform, false);
         safe.transform.position = new Vector3(min.x, min.y, 0f);
         safe.sprite = PixelArt.ToSprite(PixelArt.MakeTexture(wide, high, (x, y) =>

@@ -241,7 +241,7 @@ public class StationTV : MonoBehaviour
 
     SpriteRenderer Part(string partName, Sprite sprite, int order, Color color, bool glowing)
     {
-        var part = new GameObject(partName).AddComponent<SpriteRenderer>();
+        var part = new GameObject(partName).AddSprite();
         part.transform.SetParent(transform, false);
         part.sprite = sprite;
         part.sortingLayerName = "Collision";

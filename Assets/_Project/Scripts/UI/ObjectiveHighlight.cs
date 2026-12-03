@@ -228,7 +228,7 @@ public class ObjectiveHighlight : MonoBehaviour
 
     void Add(Vector2 at, Vector2 toward)
     {
-        var arrow = new GameObject("Arrow").AddComponent<SpriteRenderer>();
+        var arrow = new GameObject("Arrow").AddSprite();
         arrow.transform.SetParent(transform, false);
         arrow.transform.position = at;
         arrow.transform.rotation = Quaternion.FromToRotation(Vector3.up, toward);

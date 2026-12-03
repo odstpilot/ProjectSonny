@@ -49,14 +49,14 @@ public class CrewSpeech : MonoBehaviour, OverheadLayout.IItem
 
     void Build()
     {
-        backing = new GameObject("Backing").AddComponent<SpriteRenderer>();
+        backing = new GameObject("Backing").AddSprite();
         backing.transform.SetParent(transform, false);
         backing.sprite = GameUI.WorldSoftPanelSprite;
         backing.drawMode = SpriteDrawMode.Sliced;
         backing.sortingLayerName = SortingLayer;
         backing.sortingOrder = 10;
 
-        tail = new GameObject("Tail").AddComponent<SpriteRenderer>();
+        tail = new GameObject("Tail").AddSprite();
         tail.transform.SetParent(transform, false);
         tail.sprite = GameUI.WorldSoftTailSprite;
         tail.sortingLayerName = SortingLayer;

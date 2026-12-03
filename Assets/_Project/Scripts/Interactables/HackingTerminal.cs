@@ -115,14 +115,14 @@ public class HackingTerminal : Terminal
 
     void BuildArt()
     {
-        var body = new GameObject("Console").AddComponent<SpriteRenderer>();
+        var body = new GameObject("Console").AddSprite();
         body.transform.SetParent(transform, false);
         body.sprite = sprite != null ? sprite : MakeConsole();
         body.sortingLayerName = "Player";
 
         if (sprite == null)
         {
-            screen = new GameObject("Screen").AddComponent<SpriteRenderer>();
+            screen = new GameObject("Screen").AddSprite();
             screen.transform.SetParent(transform, false);
             screen.transform.localPosition = new Vector3(0f, 19.5f / PixelsPerUnit, 0f);
             screen.sprite = MakeScreen();

@@ -57,7 +57,7 @@ public class PylonCue : MonoBehaviour
 
     static SpriteRenderer Overlay(string childName, SpriteRenderer art, int order, Material material)
     {
-        var layer = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(childName).AddSprite();
         layer.transform.SetParent(art.transform, false);
         layer.sortingLayerID = art.sortingLayerID;
         layer.sortingOrder = order;
@@ -68,7 +68,7 @@ public class PylonCue : MonoBehaviour
 
     static SpriteRenderer Make(string childName, Transform parent, string sortingLayer, int order, Sprite sprite)
     {
-        var made = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var made = new GameObject(childName).AddSprite();
         made.transform.SetParent(parent, false);
         made.sprite = sprite;
         made.sortingLayerName = sortingLayer;

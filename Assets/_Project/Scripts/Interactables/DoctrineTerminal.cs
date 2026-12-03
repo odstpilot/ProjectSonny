@@ -158,14 +158,14 @@ public class DoctrineTerminal : Terminal
 
     void BuildArt()
     {
-        var body = new GameObject("Relay").AddComponent<SpriteRenderer>();
+        var body = new GameObject("Relay").AddSprite();
         body.transform.SetParent(transform, false);
         body.sprite = sprite != null ? sprite : MakeRelay();
         body.sortingLayerName = "Player";
 
         if (sprite == null)
         {
-            lens = new GameObject("Lens").AddComponent<SpriteRenderer>();
+            lens = new GameObject("Lens").AddSprite();
             lens.transform.SetParent(transform, false);
             lens.transform.localPosition = new Vector3((LensPixel.x + 0.5f - ArtWidth * 0.5f) / PixelsPerUnit, (LensPixel.y + 0.5f) / PixelsPerUnit, 0f);
             Texture2D ring = CombatSprites.RingTexture;

@@ -923,46 +923,6 @@ public static class FloorOneBuilder
         }
     }
 
-    // extra walls for one room of floor 2: the tiles that change between the two maps, over the top of what's there
-    internal static void AddWalls(Map before, Map after, Room room, Transform parent)
-    {
-        var grid = new GameObject("Grid (Extra Walls)").AddComponent<Grid>();
-        grid.transform.SetParent(parent, false);
-        grid.transform.position = before.Origin;
-        Tilemap walls = TutorialLevelBuilder.NewWalls(grid, "Extra Walls", 1);
-        Tilemap shades = NewTilemap(grid, "Wall Shade", "Floor", 5, false);
-
-        for (int row = room.minRow - FaceRows - 2; row <= room.maxRow + 2; row++)
-            for (int x = room.minX - 2; x <= room.maxX + 2; x++)
-            {
-                bool near = false;
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dx = -1; dx <= 1; dx++)
-                        near |= before.At(x + dx, row + dy) != after.At(x + dx, row + dy);
-                if (!near) continue;
-                char c = after.At(x, row);
-                if (Map.IsVoid(c))
-                    walls.SetTile(after.Cell(x, row), Tile(TutorialLevelBuilder.EdgeTile(after, x, row, ch => !Map.IsVoid(ch)) ?? TutorialLevelBuilder.Tiles.Solid));
-                else if (Map.IsFloor(c) && Map.IsFace(after.At(x, row - 1)) && !Map.IsFace(before.At(x, row - 1)))
-                    shades.SetTile(after.Cell(x, row), DepthDressing.WallShadeTile);
-            }
-
-        FloorSpec was = spec;
-        spec = FloorTwo;
-        PipeWalls(after, room.cells.Where(c => Map.IsFloor(after.At(c.x, c.y))).ToDictionary(c => c, c => room), walls);
-        spec = was;
-
-        foreach (Tilemap old in Object.FindObjectsByType<Tilemap>())
-        {
-            if (old == walls || (old.name != TutorialLevelBuilder.WallsMap && old.name != TutorialLevelBuilder.SolidMap)
-                || old.transform.parent.position != grid.transform.position) continue;
-            foreach (Vector3Int cell in walls.cellBounds.allPositionsWithin)
-                if (walls.HasTile(cell) && walls.GetTile(cell) == old.GetTile(cell)) walls.SetTile(cell, null);
-        }
-        walls.CompressBounds();
-        TutorialLevelBuilder.MakeSolid(walls);
-    }
-
     static int Decorate(Map map, List<Room> rooms, Dictionary<char, RoomStretch> stretches, Grid grid, Transform props,
         out HashSet<Vector2Int> furniture, out HashSet<Vector2Int> seats)
     {

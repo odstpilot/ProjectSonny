@@ -40,7 +40,7 @@ public class Toilet : Terminal
     protected override void Awake()
     {
         base.Awake();
-        art = new GameObject("Stall").AddComponent<SpriteRenderer>();
+        art = new GameObject("Stall").AddSprite();
         art.transform.SetParent(transform, false);
         art.transform.localPosition = new Vector3(0f, -DepthSort.FeetToCenter, 0f);
         art.sprite = MakeStall(occupied);
@@ -115,7 +115,7 @@ public class Toilet : Terminal
 
     IEnumerator Leak(float seconds)
     {
-        puddle = new GameObject("Puddle").AddComponent<SpriteRenderer>();
+        puddle = new GameObject("Puddle").AddSprite();
         puddle.transform.SetParent(transform.parent, false);
         puddle.transform.position =transform.position + new Vector3(0f, -DepthSort.FeetToCenter - 0.3f, 0f);
         puddle.sprite = MakePuddle();

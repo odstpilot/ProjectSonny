@@ -149,7 +149,7 @@ public class Generator : Terminal
 
     void BuildArt()
     {
-        var body = new GameObject("Generator").AddComponent<SpriteRenderer>();
+        var body = new GameObject("Generator").AddSprite();
         body.transform.SetParent(transform, false);
         body.sprite = sprite != null ? sprite : MakeGenerator();
         body.sortingLayerName = "Player";
@@ -159,7 +159,7 @@ public class Generator : Terminal
         lamps = new SpriteRenderer[coils];
         for (int i = 0; i < coils; i++)
         {
-            var lamp = new GameObject($"Coil Lamp {i + 1}").AddComponent<SpriteRenderer>();
+            var lamp = new GameObject($"Coil Lamp {i + 1}").AddSprite();
             lamp.transform.SetParent(transform, false);
             lamp.transform.localPosition = new Vector3((27f + i * 4f - ArtWidth * 0.5f + 1.5f) / PixelsPerUnit, 24f / PixelsPerUnit, 0f);
             lamp.sprite = lampSprite;

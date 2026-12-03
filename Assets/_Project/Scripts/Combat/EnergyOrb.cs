@@ -145,7 +145,7 @@ public class EnergyOrb : MonoBehaviour
 
     static SpriteRenderer NewSprite(string spriteName, Transform parent, Sprite sprite, Material material)
     {
-        var spriteRenderer = new GameObject(spriteName).AddComponent<SpriteRenderer>();
+        var spriteRenderer = new GameObject(spriteName).AddSprite();
         spriteRenderer.transform.SetParent(parent, false);
         spriteRenderer.sprite = sprite;
         if (material != null) spriteRenderer.sharedMaterial = material;

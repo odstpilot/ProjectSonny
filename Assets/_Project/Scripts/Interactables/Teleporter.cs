@@ -355,7 +355,7 @@ public class Teleporter : MonoBehaviour
         }
         size = new Vector2(texture.width, texture.height) / PixelsPerUnit;
 
-        var gap = new GameObject("Doorway Dark").AddComponent<SpriteRenderer>();
+        var gap = new GameObject("Doorway Dark").AddSprite();
         gap.transform.SetParent(transform, false);
         gap.sprite = PixelArt.ToSprite(PixelArt.MakeTexture(1, 1, (x, y) => new Color32(6, 7, 9, 255)), 1f, new Vector2(0.5f, 0.5f));
         gap.transform.position = new Vector3(center.x, center.y, z);
@@ -373,7 +373,7 @@ public class Teleporter : MonoBehaviour
             Vector2 pivot = panelsAcrossX ? new Vector2(i, 0.5f) : new Vector2(0.5f, i);
             Vector2 hinge = panelsAcrossX ? new Vector2(center.x + (i == 0 ? -1 : 1) * size.x * 0.5f, center.y)
                 : new Vector2(center.x, center.y + (i == 0 ? -1 : 1) * size.y * 0.5f);
-            var art = new GameObject("Door").AddComponent<SpriteRenderer>();
+            var art = new GameObject("Door").AddSprite();
             art.transform.SetParent(transform, false);
             art.sprite = Sprite.Create(texture, part, pivot, PixelsPerUnit);
             art.transform.position = new Vector3(hinge.x, hinge.y, z);
@@ -381,7 +381,7 @@ public class Teleporter : MonoBehaviour
             panels[i] = art.transform;
         }
 
-        lamp = new GameObject("Lamp").AddComponent<SpriteRenderer>();
+        lamp = new GameObject("Lamp").AddSprite();
         lamp.transform.SetParent(transform, false);
         lamp.transform.position = new Vector3(lampAt.x, lampAt.y, z);
         lamp.transform.localScale = new Vector3(0.18f, 0.18f, 1f);
@@ -416,7 +416,7 @@ public class Teleporter : MonoBehaviour
         });
         texture.filterMode = FilterMode.Bilinear;
 
-        var shade = new GameObject("Darkness").AddComponent<SpriteRenderer>();
+        var shade = new GameObject("Darkness").AddSprite();
         shade.transform.SetParent(transform, false);
         shade.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), PixelsPerUnit);
         shade.sortingLayerName = "On the wall";

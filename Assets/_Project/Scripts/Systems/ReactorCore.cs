@@ -185,7 +185,7 @@ public class ReactorCore : MonoBehaviour
 
     SpriteRenderer Layer(string childName, Sprite sprite, Transform parent, string sortingLayer, int order, bool glows)
     {
-        var layer = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(childName).AddSprite();
         layer.transform.SetParent(parent, false);
         layer.sprite = sprite;
         layer.sortingLayerName = sortingLayer;

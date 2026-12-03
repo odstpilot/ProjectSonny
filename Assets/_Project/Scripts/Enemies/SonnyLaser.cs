@@ -65,7 +65,7 @@ public class SonnyLaser : MonoBehaviour
 
     SpriteRenderer Layer(string childName, string sortingLayer, int order)
     {
-        var layer = new GameObject(childName).AddComponent<SpriteRenderer>();
+        var layer = new GameObject(childName).AddSprite();
         layer.transform.SetParent(transform, false);
         layer.sprite = Line;
         layer.sortingLayerName = sortingLayer;
